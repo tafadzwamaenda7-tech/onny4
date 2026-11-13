@@ -241,6 +241,7 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .action-tile { height: 98px; }
   .control-section { padding: 25px 0; }
   .lower-grid { padding-top: 24px; gap: 26px; }
+  .lower-grid .section-heading { padding-right: 64px; }
   .floating-mic { width: 48px; height: 48px; bottom: 90px; right: 20px; }
   .summary-grid { gap: 8px; }
   .summary-item { padding: 15px 10px; }
