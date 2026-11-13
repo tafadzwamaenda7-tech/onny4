@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep dashboard presentation in shared driver components with separate content routes so navigation remains typed and each view has its own metadata.
+- Dashboard activity is an explicitly labeled, in-memory sample until a live service is requested; never imply sample payments or messages are real.
