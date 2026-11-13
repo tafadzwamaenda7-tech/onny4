@@ -1,37 +1,21 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
-import { CarFront, Home, Map, Wallet, MessageCircle, UserRound, Mic, ChevronRight, ArrowUpRight, Send, ShieldCheck, Bell, Headphones } from 'lucide-react';
+import { CarFront, Home, Map, Wallet, MessageCircle, UserRound, ChevronRight, Send, ShieldCheck, Bell, Sparkles, ArrowUpRight, CircleHelp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-
-const navigation = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/map', label: 'Map', icon: Map },
-  { to: '/earnings', label: 'Earnings', icon: Wallet },
-  { to: '/chat', label: 'Chat', icon: MessageCircle },
-  { to: '/profile', label: 'Profile', icon: UserRound },
-] as const;
-
-export function DriverShell({ children }: { children: ReactNode }) {
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [response, setResponse] = useState('');
-  return <div className="app-shell">
-    <aside className="sidebar">
-      <Link to="/" className="brand"><span className="brand-icon"><CarFront size={24} /></span>tiendesei<span className="text-xs">.</span></Link>
-      <nav className="nav-links" aria-label="Main navigation">{navigation.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: true }} className="nav-link"><Icon size={20} /><span>{label}</span></Link>)}</nav>
-      <div className="sidebar-footer"><div className="flex items-center gap-3"><div className="avatar">TM</div><div><p className="text-sm font-semibold">Tafadzwa Maenda</p><p className="mt-1 text-xs text-muted-foreground">Driver partner</p></div></div><div className="mt-5 flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck size={14} /> Tiendesei Fleet Partner</div></div>
-    </aside>
-    <main className="workspace">
-      <header className="topbar"><span className="topbar-label">Your city. Your journey.</span><Button variant="ghost" className="assistant-button" onClick={() => setAssistantOpen(true)}><span className="mic-circle"><Mic size={19} /></span><span className="text-left"><span className="block text-sm font-bold">Ask Basti</span><span className="block text-[11px] font-normal text-muted-foreground">A little help along the way</span></span><ChevronRight className="text-primary" /></Button><div className="topbar-meta flex items-center gap-4"><span className="status-pill">Sample account</span><Button variant="ghost" size="icon" aria-label="Notifications" onClick={() => { setAssistantOpen(true); setResponse('You’re all caught up. There are no new notifications in this sample account.'); }}><Bell size={20} /></Button></div></header>
-      {children}
-    </main>
-    <Button className="floating-mic" size="icon" aria-label="Ask Basti" onClick={() => setAssistantOpen(true)}><Mic size={25} /></Button>
-    <Dialog open={assistantOpen} onOpenChange={setAssistantOpen}><DialogContent className="max-w-[calc(100%-32px)] sm:max-w-md"><DialogTitle className="flex items-center gap-2"><Headphones className="text-primary" /> Ask Basti</DialogTitle><DialogDescription>Sample assistant · live voice support isn’t connected.</DialogDescription><p className="text-sm leading-relaxed">Hi Tafadzwa. What’s on your mind?</p>{response && <div className="message-bubble">{response}</div>}<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setResponse('Your sample account has no rides today. You can explore previous trips in Earnings.')}>Today’s earnings <ArrowUpRight /></Button><Button variant="secondary" onClick={() => setResponse('Your sample vehicle is a Toyota Corolla. Open Profile to view your vehicle and account details.')}>My vehicle <ArrowUpRight /></Button></div><form className="message-form" onSubmit={e => { e.preventDefault(); if (!question.trim()) return; setResponse('This is a sample assistant, so I can’t access live trip information yet. You can view your sample trips, vehicle, and earnings from the menu.'); setQuestion(''); }}><Input aria-label="Ask a question" placeholder="Ask a question…" value={question} onChange={e => setQuestion(e.target.value)} /><Button size="icon" aria-label="Send question" disabled={!question.trim()}><Send /></Button></form></DialogContent></Dialog>
-  </div>;
+import { useDriverState } from '@/components/driver-state';
+import { assistantReply } from '@/lib/driver-sample';
+const navigation = [ {to:'/',label:'Overview',icon:Home},{to:'/map',label:'Map',icon:Map},{to:'/earnings',label:'Earnings',icon:Wallet},{to:'/chat',label:'Support',icon:MessageCircle},{to:'/profile',label:'Profile',icon:UserRound} ] as const;
+export function DriverShell({children}:{children:ReactNode}) {
+ const {online,profile,initials}=useDriverState();
+ const pathname=useRouterState({select:s=>s.location.pathname});
+ const current=navigation.find(n=>n.to===pathname)?.label ?? 'Overview';
+ const [assistantOpen,setAssistantOpen]=useState(false);
+ const [notifications,setNotifications]=useState(false);
+ const [question,setQuestion]=useState('');
+ const [responses,setResponses]=useState<{question:string;answer:string}[]>([]);
+ function ask(value:string) {if(!value.trim()) return;setResponses(items=>[...items,{question:value.trim(),answer:assistantReply(value,profile.name,online)}]);setQuestion('');}
+ return <div className="app-shell"><a href="#main-content" className="skip-link">Skip to content</a><aside className="sidebar"><Link to="/" className="brand"><span className="brand-icon"><CarFront size={24}/></span>tiendesei<span>.</span></Link><div className="sidebar-caption">DRIVER WORKSPACE</div><nav className="nav-links" aria-label="Main navigation">{navigation.map(({to,label,icon:Icon})=><Link key={to} to={to} activeOptions={{exact:true}} className="nav-link"><Icon size={20}/><span>{label}</span>{to===pathname&&<ChevronRight className="nav-chevron" size={15}/>}</Link>)}</nav><div className="sidebar-help"><CircleHelp size={19}/><span>Need a hand?<small>Partner support</small></span><Button variant="ghost" size="icon" aria-label="Open partner support" asChild><Link to="/chat"><ArrowUpRight/></Link></Button></div><div className="sidebar-footer"><Link to="/profile" className="account-link"><div className="avatar">{initials}</div><div><p>{profile.name}</p><small>Fleet partner</small></div><ChevronRight size={15}/></Link></div></aside><main className="workspace" id="main-content"><header className="topbar"><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{current}</strong></div><div className="topbar-actions"><span className="sample-label"><span/>Sample workspace</span><Button variant="outline" size="sm" onClick={()=>setAssistantOpen(true)}><Sparkles size={15}/>Ask Basti</Button><Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" onClick={()=>setNotifications(true)}><Bell size={19}/></Button><Link to="/profile" className="avatar topbar-avatar" aria-label="Open my profile">{initials}</Link></div></header>{children}<footer className="workspace-footer"><span>Tiendesei · Driver partner</span><span>Sample data · changes last until refresh</span></footer></main><Dialog open={notifications} onOpenChange={setNotifications}><DialogContent><DialogTitle>Notifications</DialogTitle><DialogDescription>Account updates</DialogDescription><div className="empty-state compact"><Bell/><h3>All caught up</h3><p>No notifications in your sample workspace.</p></div></DialogContent></Dialog><Dialog open={assistantOpen} onOpenChange={setAssistantOpen}><DialogContent><DialogTitle className="flex items-center gap-2"><Sparkles className="text-primary"/>Ask Basti</DialogTitle><DialogDescription>Sample account assistant · live voice is not connected</DialogDescription><div className="assistant-thread">{responses.length===0?<p className="text-sm text-muted-foreground">What would you like to check?</p>:responses.map((r,i)=><div key={i}><div className="message-bubble sent">{r.question}</div><div className="message-bubble">{r.answer}</div></div>)}</div><div className="flex flex-wrap gap-2">{['My earnings','Vehicle details','Availability'].map(q=><Button key={q} variant="secondary" size="sm" onClick={()=>ask(q)}>{q}</Button>)}</div><form className="message-form" onSubmit={e=>{e.preventDefault();ask(question);}}><Input aria-label="Ask a question" placeholder="Ask about your account…" value={question} maxLength={500} onChange={e=>setQuestion(e.target.value)}/><Button size="icon" aria-label="Send question" disabled={!question.trim()}><Send/></Button></form></DialogContent></Dialog></div>;
 }
-
-export function pageHead(title: string, description: string) {
-  return { meta: [{ title: `${title} · Tiendesei` }, { name: 'description', content: description }, { property: 'og:title', content: `${title} · Tiendesei` }, { property: 'og:description', content: description }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] };
-}
+export function pageHead(title:string,description:string){return {meta:[{title:`${title} · Tiendesei`},{name:'description',content:description},{property:'og:title',content:`${title} · Tiendesei`},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]};}
