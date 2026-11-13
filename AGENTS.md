@@ -31,3 +31,4 @@ use the editor.
 
 - Keep dashboard presentation in shared driver components with separate content routes so navigation remains typed and each view has its own metadata.
 - Dashboard activity is an explicitly labeled, in-memory sample until a live service is requested; never imply sample payments or messages are real.
+- Keep sample state in the root driver provider and derive totals and exports from one typed activity source so page navigation cannot reset or contradict account activity.
