@@ -8,69 +8,90 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { MapPin, RotateCcw, TriangleAlert } from "lucide-react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
+import designSystemCss from "../design-system.css?url";
 import { DriverStateProvider } from "@/components/driver-state";
+import { Button } from "@/components/ui/button";
+
+function AppState({
+  eyebrow,
+  title,
+  description,
+  icon,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="app-shell app-state-shell">
+      <header className="app-state-bar">
+        <span className="app-state-brand">Onny4 taxis</span>
+        <small>Fleet OS</small>
+      </header>
+      <main className="app-main app-state-main" id="main-content">
+        <section className="app-state" aria-labelledby="app-state-title">
+          <span className="app-state-icon" aria-hidden="true">
+            {icon}
+          </span>
+          <p className="eyebrow">{eyebrow}</p>
+          <h1 id="app-state-title">{title}</h1>
+          <p>{description}</p>
+          <div className="app-state-actions">{children}</div>
+        </section>
+      </main>
+    </div>
+  );
+}
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
-      </div>
-    </div>
+    <AppState
+      eyebrow="Route unavailable · 404"
+      title="Page not found"
+      description="That address is not part of this fleet console. Head to the overview or open dispatch."
+      icon={<MapPin />}
+    >
+      <Button asChild>
+        <Link to="/">Go to overview</Link>
+      </Button>
+      <Button variant="outline" asChild>
+        <Link to="/dispatch">Open dispatch</Link>
+      </Button>
+    </AppState>
   );
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
-      </div>
-    </div>
+    <AppState
+      eyebrow="Load state · Recoverable"
+      title="This page didn't load"
+      description="The console hit a temporary problem. Try again, or return to the overview and pick a different workspace."
+      icon={<TriangleAlert />}
+    >
+      <Button
+        onClick={() => {
+          router.invalidate();
+          reset();
+        }}
+      >
+        <RotateCcw aria-hidden="true" />
+        Try again
+      </Button>
+      <Button variant="outline" asChild>
+        <Link to="/">Go to overview</Link>
+      </Button>
+    </AppState>
   );
 }
 
@@ -82,21 +103,42 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Tiendesei · Driver Console" },
-      { name: "description", content: "Your Tiendesei driver workspace." },
-      { property: "og:title", content: "Tiendesei · Driver Console" },
-      { property: "og:description", content: "Your Tiendesei driver workspace." },
+      { name: "theme-color", content: "#20BA00" },
+      { title: "Onny4 taxis · Fleet Command" },
+      {
+        name: "description",
+        content:
+          "Onny4 taxis fleet operations: vehicles, drivers, compliance, dispatch, and company money in one console.",
+      },
+      { property: "og:title", content: "Onny4 taxis · Fleet Command" },
+      {
+        property: "og:description",
+        content:
+          "Onny4 taxis fleet operations: vehicles, drivers, compliance, dispatch, and company money in one console.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" },
+      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
+      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16.png" },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
+      {
+        rel: "preload",
+        href: "/fonts/manrope-latin.woff2",
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
       {
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      {
+        rel: "stylesheet",
+        href: designSystemCss,
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -125,7 +167,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <DriverStateProvider><Outlet /></DriverStateProvider>
+      <DriverStateProvider>
+        <Outlet />
+      </DriverStateProvider>
     </QueryClientProvider>
   );
 }

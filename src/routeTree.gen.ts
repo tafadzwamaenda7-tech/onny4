@@ -10,29 +10,85 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ChatRouteImport } from './routes/chat'
-import { Route as EarningsRouteImport } from './routes/earnings'
-import { Route as MapRouteImport } from './routes/map'
+import { Route as AccountingRouteImport } from './routes/accounting'
+import { Route as ApprovalsRouteImport } from './routes/approvals'
+import { Route as ComplianceRouteImport } from './routes/compliance'
+import { Route as DispatchRouteImport } from './routes/dispatch'
+import { Route as DriverRouteImport } from './routes/driver'
+import { Route as DriversRouteImport } from './routes/drivers'
+import { Route as FleetRouteImport } from './routes/fleet'
+import { Route as MoneyRouteImport } from './routes/money'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as SalesRouteImport } from './routes/sales'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ShiftsRouteImport } from './routes/shifts'
+import { Route as SupportRouteImport } from './routes/support'
+import { Route as TeamRouteImport } from './routes/team'
+import { Route as WorkshopRouteImport } from './routes/workshop'
+import { Route as ChatIndexRouteImport } from './routes/chat/index'
+import { Route as ChatContactIdRouteImport } from './routes/chat/$contactId'
+import { Route as DriverIndexRouteImport } from './routes/driver.index'
+import { Route as DriverEarningsRouteImport } from './routes/driver.earnings'
+import { Route as DriverJobsRouteImport } from './routes/driver.jobs'
+import { Route as DriverProfileRouteImport } from './routes/driver.profile'
+import { Route as DriverRoadsRouteImport } from './routes/driver.roads'
+import { Route as DriverShiftsRouteImport } from './routes/driver.shifts'
+import { Route as DriverVehicleRouteImport } from './routes/driver.vehicle'
+import { Route as DriversIndexRouteImport } from './routes/drivers/index'
+import { Route as DriversDriverIdRouteImport } from './routes/drivers/$driverId'
+import { Route as FleetIndexRouteImport } from './routes/fleet/index'
+import { Route as FleetVehicleIdRouteImport } from './routes/fleet/$vehicleId'
+import { Route as SalesIndexRouteImport } from './routes/sales.index'
+import { Route as SalesClientsRouteImport } from './routes/sales.clients'
+import { Route as SupportIndexRouteImport } from './routes/support.index'
+import { Route as SupportDriversRouteImport } from './routes/support.drivers'
+import { Route as SupportTicketsRouteImport } from './routes/support.tickets'
+import { Route as TrackVehicleIdRouteImport } from './routes/track.$vehicleId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChatRoute = ChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
+const AccountingRoute = AccountingRouteImport.update({
+  id: '/accounting',
+  path: '/accounting',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EarningsRoute = EarningsRouteImport.update({
-  id: '/earnings',
-  path: '/earnings',
+const ApprovalsRoute = ApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MapRoute = MapRouteImport.update({
-  id: '/map',
-  path: '/map',
+const ComplianceRoute = ComplianceRouteImport.update({
+  id: '/compliance',
+  path: '/compliance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DispatchRoute = DispatchRouteImport.update({
+  id: '/dispatch',
+  path: '/dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverRoute = DriverRouteImport.update({
+  id: '/driver',
+  path: '/driver',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriversRoute = DriversRouteImport.update({
+  id: '/drivers',
+  path: '/drivers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FleetRoute = FleetRouteImport.update({
+  id: '/fleet',
+  path: '/fleet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MoneyRoute = MoneyRouteImport.update({
+  id: '/money',
+  path: '/money',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -40,43 +96,380 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SalesRoute = SalesRouteImport.update({
+  id: '/sales',
+  path: '/sales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShiftsRoute = ShiftsRouteImport.update({
+  id: '/shifts',
+  path: '/shifts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamRoute = TeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkshopRoute = WorkshopRouteImport.update({
+  id: '/workshop',
+  path: '/workshop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatIndexRoute = ChatIndexRouteImport.update({
+  id: '/chat/',
+  path: '/chat/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatContactIdRoute = ChatContactIdRouteImport.update({
+  id: '/chat/$contactId',
+  path: '/chat/$contactId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DriverIndexRoute = DriverIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriverEarningsRoute = DriverEarningsRouteImport.update({
+  id: '/earnings',
+  path: '/earnings',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriverJobsRoute = DriverJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriverProfileRoute = DriverProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriverRoadsRoute = DriverRoadsRouteImport.update({
+  id: '/roads',
+  path: '/roads',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriverShiftsRoute = DriverShiftsRouteImport.update({
+  id: '/shifts',
+  path: '/shifts',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriverVehicleRoute = DriverVehicleRouteImport.update({
+  id: '/vehicle',
+  path: '/vehicle',
+  getParentRoute: () => DriverRoute,
+} as any)
+const DriversIndexRoute = DriversIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DriversRoute,
+} as any)
+const DriversDriverIdRoute = DriversDriverIdRouteImport.update({
+  id: '/$driverId',
+  path: '/$driverId',
+  getParentRoute: () => DriversRoute,
+} as any)
+const FleetIndexRoute = FleetIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => FleetRoute,
+} as any)
+const FleetVehicleIdRoute = FleetVehicleIdRouteImport.update({
+  id: '/$vehicleId',
+  path: '/$vehicleId',
+  getParentRoute: () => FleetRoute,
+} as any)
+const SalesIndexRoute = SalesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SalesRoute,
+} as any)
+const SalesClientsRoute = SalesClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => SalesRoute,
+} as any)
+const SupportIndexRoute = SupportIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SupportRoute,
+} as any)
+const SupportDriversRoute = SupportDriversRouteImport.update({
+  id: '/drivers',
+  path: '/drivers',
+  getParentRoute: () => SupportRoute,
+} as any)
+const SupportTicketsRoute = SupportTicketsRouteImport.update({
+  id: '/tickets',
+  path: '/tickets',
+  getParentRoute: () => SupportRoute,
+} as any)
+const TrackVehicleIdRoute = TrackVehicleIdRouteImport.update({
+  id: '/track/$vehicleId',
+  path: '/track/$vehicleId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/chat': typeof ChatRoute
-  '/earnings': typeof EarningsRoute
-  '/map': typeof MapRoute
+  '/accounting': typeof AccountingRoute
+  '/approvals': typeof ApprovalsRoute
+  '/compliance': typeof ComplianceRoute
+  '/dispatch': typeof DispatchRoute
+  '/driver': typeof DriverRouteWithChildren
+  '/drivers': typeof DriversRouteWithChildren
+  '/fleet': typeof FleetRouteWithChildren
+  '/money': typeof MoneyRoute
   '/profile': typeof ProfileRoute
+  '/reports': typeof ReportsRoute
+  '/sales': typeof SalesRouteWithChildren
+  '/settings': typeof SettingsRoute
+  '/shifts': typeof ShiftsRoute
+  '/support': typeof SupportRouteWithChildren
+  '/team': typeof TeamRoute
+  '/workshop': typeof WorkshopRoute
+  '/chat/$contactId': typeof ChatContactIdRoute
+  '/driver/earnings': typeof DriverEarningsRoute
+  '/driver/jobs': typeof DriverJobsRoute
+  '/driver/profile': typeof DriverProfileRoute
+  '/driver/roads': typeof DriverRoadsRoute
+  '/driver/shifts': typeof DriverShiftsRoute
+  '/driver/vehicle': typeof DriverVehicleRoute
+  '/drivers/$driverId': typeof DriversDriverIdRoute
+  '/fleet/$vehicleId': typeof FleetVehicleIdRoute
+  '/sales/clients': typeof SalesClientsRoute
+  '/support/drivers': typeof SupportDriversRoute
+  '/support/tickets': typeof SupportTicketsRoute
+  '/track/$vehicleId': typeof TrackVehicleIdRoute
+  '/chat/': typeof ChatIndexRoute
+  '/driver/': typeof DriverIndexRoute
+  '/drivers/': typeof DriversIndexRoute
+  '/fleet/': typeof FleetIndexRoute
+  '/sales/': typeof SalesIndexRoute
+  '/support/': typeof SupportIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/chat': typeof ChatRoute
-  '/earnings': typeof EarningsRoute
-  '/map': typeof MapRoute
+  '/accounting': typeof AccountingRoute
+  '/approvals': typeof ApprovalsRoute
+  '/compliance': typeof ComplianceRoute
+  '/dispatch': typeof DispatchRoute
+  '/money': typeof MoneyRoute
   '/profile': typeof ProfileRoute
+  '/reports': typeof ReportsRoute
+  '/settings': typeof SettingsRoute
+  '/shifts': typeof ShiftsRoute
+  '/team': typeof TeamRoute
+  '/workshop': typeof WorkshopRoute
+  '/chat/$contactId': typeof ChatContactIdRoute
+  '/driver/earnings': typeof DriverEarningsRoute
+  '/driver/jobs': typeof DriverJobsRoute
+  '/driver/profile': typeof DriverProfileRoute
+  '/driver/roads': typeof DriverRoadsRoute
+  '/driver/shifts': typeof DriverShiftsRoute
+  '/driver/vehicle': typeof DriverVehicleRoute
+  '/drivers/$driverId': typeof DriversDriverIdRoute
+  '/fleet/$vehicleId': typeof FleetVehicleIdRoute
+  '/sales/clients': typeof SalesClientsRoute
+  '/support/drivers': typeof SupportDriversRoute
+  '/support/tickets': typeof SupportTicketsRoute
+  '/track/$vehicleId': typeof TrackVehicleIdRoute
+  '/chat': typeof ChatIndexRoute
+  '/driver': typeof DriverIndexRoute
+  '/drivers': typeof DriversIndexRoute
+  '/fleet': typeof FleetIndexRoute
+  '/sales': typeof SalesIndexRoute
+  '/support': typeof SupportIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/chat': typeof ChatRoute
-  '/earnings': typeof EarningsRoute
-  '/map': typeof MapRoute
+  '/accounting': typeof AccountingRoute
+  '/approvals': typeof ApprovalsRoute
+  '/compliance': typeof ComplianceRoute
+  '/dispatch': typeof DispatchRoute
+  '/driver': typeof DriverRouteWithChildren
+  '/drivers': typeof DriversRouteWithChildren
+  '/fleet': typeof FleetRouteWithChildren
+  '/money': typeof MoneyRoute
   '/profile': typeof ProfileRoute
+  '/reports': typeof ReportsRoute
+  '/sales': typeof SalesRouteWithChildren
+  '/settings': typeof SettingsRoute
+  '/shifts': typeof ShiftsRoute
+  '/support': typeof SupportRouteWithChildren
+  '/team': typeof TeamRoute
+  '/workshop': typeof WorkshopRoute
+  '/chat/$contactId': typeof ChatContactIdRoute
+  '/driver/earnings': typeof DriverEarningsRoute
+  '/driver/jobs': typeof DriverJobsRoute
+  '/driver/profile': typeof DriverProfileRoute
+  '/driver/roads': typeof DriverRoadsRoute
+  '/driver/shifts': typeof DriverShiftsRoute
+  '/driver/vehicle': typeof DriverVehicleRoute
+  '/drivers/$driverId': typeof DriversDriverIdRoute
+  '/fleet/$vehicleId': typeof FleetVehicleIdRoute
+  '/sales/clients': typeof SalesClientsRoute
+  '/support/drivers': typeof SupportDriversRoute
+  '/support/tickets': typeof SupportTicketsRoute
+  '/track/$vehicleId': typeof TrackVehicleIdRoute
+  '/chat/': typeof ChatIndexRoute
+  '/driver/': typeof DriverIndexRoute
+  '/drivers/': typeof DriversIndexRoute
+  '/fleet/': typeof FleetIndexRoute
+  '/sales/': typeof SalesIndexRoute
+  '/support/': typeof SupportIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/chat' | '/earnings' | '/map' | '/profile'
+  fullPaths:
+    | '/'
+    | '/accounting'
+    | '/approvals'
+    | '/compliance'
+    | '/dispatch'
+    | '/driver'
+    | '/drivers'
+    | '/fleet'
+    | '/money'
+    | '/profile'
+    | '/reports'
+    | '/sales'
+    | '/settings'
+    | '/shifts'
+    | '/support'
+    | '/team'
+    | '/workshop'
+    | '/chat/$contactId'
+    | '/driver/earnings'
+    | '/driver/jobs'
+    | '/driver/profile'
+    | '/driver/roads'
+    | '/driver/shifts'
+    | '/driver/vehicle'
+    | '/drivers/$driverId'
+    | '/fleet/$vehicleId'
+    | '/sales/clients'
+    | '/support/drivers'
+    | '/support/tickets'
+    | '/track/$vehicleId'
+    | '/chat/'
+    | '/driver/'
+    | '/drivers/'
+    | '/fleet/'
+    | '/sales/'
+    | '/support/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chat' | '/earnings' | '/map' | '/profile'
-  id: '__root__' | '/' | '/chat' | '/earnings' | '/map' | '/profile'
+  to:
+    | '/'
+    | '/accounting'
+    | '/approvals'
+    | '/compliance'
+    | '/dispatch'
+    | '/money'
+    | '/profile'
+    | '/reports'
+    | '/settings'
+    | '/shifts'
+    | '/team'
+    | '/workshop'
+    | '/chat/$contactId'
+    | '/driver/earnings'
+    | '/driver/jobs'
+    | '/driver/profile'
+    | '/driver/roads'
+    | '/driver/shifts'
+    | '/driver/vehicle'
+    | '/drivers/$driverId'
+    | '/fleet/$vehicleId'
+    | '/sales/clients'
+    | '/support/drivers'
+    | '/support/tickets'
+    | '/track/$vehicleId'
+    | '/chat'
+    | '/driver'
+    | '/drivers'
+    | '/fleet'
+    | '/sales'
+    | '/support'
+  id:
+    | '__root__'
+    | '/'
+    | '/accounting'
+    | '/approvals'
+    | '/compliance'
+    | '/dispatch'
+    | '/driver'
+    | '/drivers'
+    | '/fleet'
+    | '/money'
+    | '/profile'
+    | '/reports'
+    | '/sales'
+    | '/settings'
+    | '/shifts'
+    | '/support'
+    | '/team'
+    | '/workshop'
+    | '/chat/$contactId'
+    | '/driver/earnings'
+    | '/driver/jobs'
+    | '/driver/profile'
+    | '/driver/roads'
+    | '/driver/shifts'
+    | '/driver/vehicle'
+    | '/drivers/$driverId'
+    | '/fleet/$vehicleId'
+    | '/sales/clients'
+    | '/support/drivers'
+    | '/support/tickets'
+    | '/track/$vehicleId'
+    | '/chat/'
+    | '/driver/'
+    | '/drivers/'
+    | '/fleet/'
+    | '/sales/'
+    | '/support/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ChatRoute: typeof ChatRoute
-  EarningsRoute: typeof EarningsRoute
-  MapRoute: typeof MapRoute
+  AccountingRoute: typeof AccountingRoute
+  ApprovalsRoute: typeof ApprovalsRoute
+  ComplianceRoute: typeof ComplianceRoute
+  DispatchRoute: typeof DispatchRoute
+  DriverRoute: typeof DriverRouteWithChildren
+  DriversRoute: typeof DriversRouteWithChildren
+  FleetRoute: typeof FleetRouteWithChildren
+  MoneyRoute: typeof MoneyRoute
   ProfileRoute: typeof ProfileRoute
+  ReportsRoute: typeof ReportsRoute
+  SalesRoute: typeof SalesRouteWithChildren
+  SettingsRoute: typeof SettingsRoute
+  ShiftsRoute: typeof ShiftsRoute
+  SupportRoute: typeof SupportRouteWithChildren
+  TeamRoute: typeof TeamRoute
+  WorkshopRoute: typeof WorkshopRoute
+  ChatContactIdRoute: typeof ChatContactIdRoute
+  TrackVehicleIdRoute: typeof TrackVehicleIdRoute
+  ChatIndexRoute: typeof ChatIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -88,25 +481,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/chat': {
-      id: '/chat'
-      path: '/chat'
-      fullPath: '/chat'
-      preLoaderRoute: typeof ChatRouteImport
+    '/accounting': {
+      id: '/accounting'
+      path: '/accounting'
+      fullPath: '/accounting'
+      preLoaderRoute: typeof AccountingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/earnings': {
-      id: '/earnings'
-      path: '/earnings'
-      fullPath: '/earnings'
-      preLoaderRoute: typeof EarningsRouteImport
+    '/approvals': {
+      id: '/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof ApprovalsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/map': {
-      id: '/map'
-      path: '/map'
-      fullPath: '/map'
-      preLoaderRoute: typeof MapRouteImport
+    '/compliance': {
+      id: '/compliance'
+      path: '/compliance'
+      fullPath: '/compliance'
+      preLoaderRoute: typeof ComplianceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dispatch': {
+      id: '/dispatch'
+      path: '/dispatch'
+      fullPath: '/dispatch'
+      preLoaderRoute: typeof DispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver': {
+      id: '/driver'
+      path: '/driver'
+      fullPath: '/driver'
+      preLoaderRoute: typeof DriverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/drivers': {
+      id: '/drivers'
+      path: '/drivers'
+      fullPath: '/drivers'
+      preLoaderRoute: typeof DriversRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fleet': {
+      id: '/fleet'
+      path: '/fleet'
+      fullPath: '/fleet'
+      preLoaderRoute: typeof FleetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/money': {
+      id: '/money'
+      path: '/money'
+      fullPath: '/money'
+      preLoaderRoute: typeof MoneyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -116,15 +544,287 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sales': {
+      id: '/sales'
+      path: '/sales'
+      fullPath: '/sales'
+      preLoaderRoute: typeof SalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shifts': {
+      id: '/shifts'
+      path: '/shifts'
+      fullPath: '/shifts'
+      preLoaderRoute: typeof ShiftsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team': {
+      id: '/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workshop': {
+      id: '/workshop'
+      path: '/workshop'
+      fullPath: '/workshop'
+      preLoaderRoute: typeof WorkshopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat/': {
+      id: '/chat/'
+      path: '/chat'
+      fullPath: '/chat/'
+      preLoaderRoute: typeof ChatIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat/$contactId': {
+      id: '/chat/$contactId'
+      path: '/chat/$contactId'
+      fullPath: '/chat/$contactId'
+      preLoaderRoute: typeof ChatContactIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/driver/': {
+      id: '/driver/'
+      path: '/'
+      fullPath: '/driver/'
+      preLoaderRoute: typeof DriverIndexRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/driver/earnings': {
+      id: '/driver/earnings'
+      path: '/earnings'
+      fullPath: '/driver/earnings'
+      preLoaderRoute: typeof DriverEarningsRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/driver/jobs': {
+      id: '/driver/jobs'
+      path: '/jobs'
+      fullPath: '/driver/jobs'
+      preLoaderRoute: typeof DriverJobsRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/driver/profile': {
+      id: '/driver/profile'
+      path: '/profile'
+      fullPath: '/driver/profile'
+      preLoaderRoute: typeof DriverProfileRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/driver/roads': {
+      id: '/driver/roads'
+      path: '/roads'
+      fullPath: '/driver/roads'
+      preLoaderRoute: typeof DriverRoadsRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/driver/shifts': {
+      id: '/driver/shifts'
+      path: '/shifts'
+      fullPath: '/driver/shifts'
+      preLoaderRoute: typeof DriverShiftsRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/driver/vehicle': {
+      id: '/driver/vehicle'
+      path: '/vehicle'
+      fullPath: '/driver/vehicle'
+      preLoaderRoute: typeof DriverVehicleRouteImport
+      parentRoute: typeof DriverRoute
+    }
+    '/drivers/': {
+      id: '/drivers/'
+      path: '/'
+      fullPath: '/drivers/'
+      preLoaderRoute: typeof DriversIndexRouteImport
+      parentRoute: typeof DriversRoute
+    }
+    '/drivers/$driverId': {
+      id: '/drivers/$driverId'
+      path: '/$driverId'
+      fullPath: '/drivers/$driverId'
+      preLoaderRoute: typeof DriversDriverIdRouteImport
+      parentRoute: typeof DriversRoute
+    }
+    '/fleet/': {
+      id: '/fleet/'
+      path: '/'
+      fullPath: '/fleet/'
+      preLoaderRoute: typeof FleetIndexRouteImport
+      parentRoute: typeof FleetRoute
+    }
+    '/fleet/$vehicleId': {
+      id: '/fleet/$vehicleId'
+      path: '/$vehicleId'
+      fullPath: '/fleet/$vehicleId'
+      preLoaderRoute: typeof FleetVehicleIdRouteImport
+      parentRoute: typeof FleetRoute
+    }
+    '/sales/': {
+      id: '/sales/'
+      path: '/'
+      fullPath: '/sales/'
+      preLoaderRoute: typeof SalesIndexRouteImport
+      parentRoute: typeof SalesRoute
+    }
+    '/sales/clients': {
+      id: '/sales/clients'
+      path: '/clients'
+      fullPath: '/sales/clients'
+      preLoaderRoute: typeof SalesClientsRouteImport
+      parentRoute: typeof SalesRoute
+    }
+    '/support/': {
+      id: '/support/'
+      path: '/'
+      fullPath: '/support/'
+      preLoaderRoute: typeof SupportIndexRouteImport
+      parentRoute: typeof SupportRoute
+    }
+    '/support/drivers': {
+      id: '/support/drivers'
+      path: '/drivers'
+      fullPath: '/support/drivers'
+      preLoaderRoute: typeof SupportDriversRouteImport
+      parentRoute: typeof SupportRoute
+    }
+    '/support/tickets': {
+      id: '/support/tickets'
+      path: '/tickets'
+      fullPath: '/support/tickets'
+      preLoaderRoute: typeof SupportTicketsRouteImport
+      parentRoute: typeof SupportRoute
+    }
+    '/track/$vehicleId': {
+      id: '/track/$vehicleId'
+      path: '/track/$vehicleId'
+      fullPath: '/track/$vehicleId'
+      preLoaderRoute: typeof TrackVehicleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface DriverRouteChildren {
+  DriverEarningsRoute: typeof DriverEarningsRoute
+  DriverJobsRoute: typeof DriverJobsRoute
+  DriverProfileRoute: typeof DriverProfileRoute
+  DriverRoadsRoute: typeof DriverRoadsRoute
+  DriverShiftsRoute: typeof DriverShiftsRoute
+  DriverVehicleRoute: typeof DriverVehicleRoute
+  DriverIndexRoute: typeof DriverIndexRoute
+}
+
+const DriverRouteChildren: DriverRouteChildren = {
+  DriverEarningsRoute: DriverEarningsRoute,
+  DriverJobsRoute: DriverJobsRoute,
+  DriverProfileRoute: DriverProfileRoute,
+  DriverRoadsRoute: DriverRoadsRoute,
+  DriverShiftsRoute: DriverShiftsRoute,
+  DriverVehicleRoute: DriverVehicleRoute,
+  DriverIndexRoute: DriverIndexRoute,
+}
+
+const DriverRouteWithChildren =
+  DriverRoute._addFileChildren(DriverRouteChildren)
+
+interface DriversRouteChildren {
+  DriversDriverIdRoute: typeof DriversDriverIdRoute
+  DriversIndexRoute: typeof DriversIndexRoute
+}
+
+const DriversRouteChildren: DriversRouteChildren = {
+  DriversDriverIdRoute: DriversDriverIdRoute,
+  DriversIndexRoute: DriversIndexRoute,
+}
+
+const DriversRouteWithChildren =
+  DriversRoute._addFileChildren(DriversRouteChildren)
+
+interface FleetRouteChildren {
+  FleetVehicleIdRoute: typeof FleetVehicleIdRoute
+  FleetIndexRoute: typeof FleetIndexRoute
+}
+
+const FleetRouteChildren: FleetRouteChildren = {
+  FleetVehicleIdRoute: FleetVehicleIdRoute,
+  FleetIndexRoute: FleetIndexRoute,
+}
+
+const FleetRouteWithChildren = FleetRoute._addFileChildren(FleetRouteChildren)
+
+interface SalesRouteChildren {
+  SalesClientsRoute: typeof SalesClientsRoute
+  SalesIndexRoute: typeof SalesIndexRoute
+}
+
+const SalesRouteChildren: SalesRouteChildren = {
+  SalesClientsRoute: SalesClientsRoute,
+  SalesIndexRoute: SalesIndexRoute,
+}
+
+const SalesRouteWithChildren = SalesRoute._addFileChildren(SalesRouteChildren)
+
+interface SupportRouteChildren {
+  SupportDriversRoute: typeof SupportDriversRoute
+  SupportTicketsRoute: typeof SupportTicketsRoute
+  SupportIndexRoute: typeof SupportIndexRoute
+}
+
+const SupportRouteChildren: SupportRouteChildren = {
+  SupportDriversRoute: SupportDriversRoute,
+  SupportTicketsRoute: SupportTicketsRoute,
+  SupportIndexRoute: SupportIndexRoute,
+}
+
+const SupportRouteWithChildren =
+  SupportRoute._addFileChildren(SupportRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ChatRoute: ChatRoute,
-  EarningsRoute: EarningsRoute,
-  MapRoute: MapRoute,
+  AccountingRoute: AccountingRoute,
+  ApprovalsRoute: ApprovalsRoute,
+  ComplianceRoute: ComplianceRoute,
+  DispatchRoute: DispatchRoute,
+  DriverRoute: DriverRouteWithChildren,
+  DriversRoute: DriversRouteWithChildren,
+  FleetRoute: FleetRouteWithChildren,
+  MoneyRoute: MoneyRoute,
   ProfileRoute: ProfileRoute,
+  ReportsRoute: ReportsRoute,
+  SalesRoute: SalesRouteWithChildren,
+  SettingsRoute: SettingsRoute,
+  ShiftsRoute: ShiftsRoute,
+  SupportRoute: SupportRouteWithChildren,
+  TeamRoute: TeamRoute,
+  WorkshopRoute: WorkshopRoute,
+  ChatContactIdRoute: ChatContactIdRoute,
+  TrackVehicleIdRoute: TrackVehicleIdRoute,
+  ChatIndexRoute: ChatIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

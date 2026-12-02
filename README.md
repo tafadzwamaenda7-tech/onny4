@@ -1,24 +1,53 @@
-# Screenshot Match
+# Onny4 taxis — Fleet Command
 
-Implement exactly the screenshot and nothing else
+Fleet operations console for Onny4 taxis: vehicles, drivers, compliance, dispatch,
+workshop, hires, support and company money in one app.
 
-This project was built with [Lovable](https://lovable.dev).
+## Stack
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/076ac8bb-792f-4125-95a9-57f4e8d1dbf0).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+- React 19 + TypeScript (strict)
+- TanStack Start / TanStack Router (file routes in `src/routes/`)
+- Tailwind CSS v4 via `@tailwindcss/vite`
+- Vite 8 with Nitro (`cloudflare-module` preset) for the production build
+- Vitest + Testing Library
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+You need Node.js and npm.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm install
 npm run dev
+```
+
+The dev server listens on `http://localhost:8080`.
+
+| Script            | Purpose                                     |
+| ----------------- | ------------------------------------------- |
+| `npm run dev`     | Vite dev server with HMR                    |
+| `npm run build`   | Production build (client + server bundle)   |
+| `npm run preview` | Build a preview bundle and serve it locally |
+| `npm test`        | Run the Vitest suite once                   |
+| `npm run lint`    | ESLint                                      |
+| `npm run format`  | Prettier                                    |
+
+## Data
+
+All application state lives in `src/components/driver-state.tsx` and is seeded
+from the typed data in `src/lib/`. Changes are saved to a versioned browser
+snapshot (`onny4-fleet-demo-v1`) and survive a reload. Settings → Data has a
+guarded **Reset sample data** action that restores the original records. No
+live service, database or payment rail is connected yet.
+
+Basti, the in-app help, is plain code: keyword rules over the fleet state in
+`src/lib/driver-sample.ts`. It makes no model calls and calls no external AI
+service.
+
+## Structure
+
+```
+src/routes/        File-based routes (one route per screen)
+src/components/    Shell, driver state provider, workspaces, shared ops UI
+src/lib/           Domain logic and seeded data (ledger, reports, permissions, …)
+src/test/          Vitest suites
 ```

@@ -1,34 +1,9 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+## Project rules
 
 - Keep dashboard presentation in shared driver components with separate content routes so navigation remains typed and each view has its own metadata.
-- Dashboard activity is an explicitly labeled, in-memory sample until a live service is requested; never imply sample payments or messages are real.
-- Keep sample state in the root driver provider and derive totals and exports from one typed activity source so page navigation cannot reset or contradict account activity.
+- Keep dashboard activity in one typed source so totals and exports stay consistent as users move between pages.
+- Do not edit a file whose header says it is automatically generated; regenerate it through its source instead.
+- Do not put secret values in the repository. Keep server-only keys out of browser code.
+- Basti (the in-app help) is deterministic: keyword rules over typed fleet state. Do not add model calls, AI SDKs, external AI services, or copy that implies an AI is answering.
+- There is no database yet. If one is introduced, schema changes go through versioned migrations, never by hand-editing generated client types.
+- Keep the app in a working state on `main`: type-check, tests and production build must pass before pushing. Do not rewrite already-published history (no force pushes, rebases or amends on shared commits).

@@ -1,8 +1,12 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { DriverDashboard } from '@/components/driver-content';
-import { pageHead } from '@/components/driver-shell';
+import { createFileRoute } from "@tanstack/react-router";
+import { OverviewPage } from "@/components/ops-overview";
+import { pageHead } from "@/components/driver-shell";
 
-export const Route = createFileRoute('/')({
-  head: () => pageHead('Driver Console', 'Your Tiendesei driver dashboard with trips, earnings, and vehicle activity.'),
-  component: DriverDashboard,
+export const Route = createFileRoute("/")({
+  head: () =>
+    pageHead(
+      "Fleet Overview",
+      "Your Onny4 taxis fleet command centre: compliance, cash, dispatch, and fleet health in one place.",
+    ),
+  component: OverviewPage,
 });
