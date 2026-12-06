@@ -42,6 +42,7 @@ import {
   Tag,
 } from "@/components/ops-ui";
 import type { ChatContact } from "@/lib/chat-sample";
+import { awaitingTier2, needsTier2 } from "@/lib/approvals";
 import {
   isTicketOpen,
   priorityTone,
@@ -2520,6 +2521,7 @@ export function AccountingPage() {
     settlements,
     reconciliationRuns,
     hires,
+    settings,
     markCashBanked,
     bankAllCash,
     runReconciliation,
@@ -2855,18 +2857,28 @@ export function AccountingPage() {
                     <span className="cash-done">
                       <Check /> Banked
                     </span>
+                  ) : awaitingTier2(record) ? (
+                    <Tag tone="warn">Owner/admin signature</Tag>
                   ) : (
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        markCashBanked(record.id);
+                        const result = markCashBanked(record.id);
                         setNotice(
-                          `${money(record.amount)} from ${driver?.name ?? record.driverId} banked to the company account.`,
+                          result.ok
+                            ? result.held
+                              ? `${money(record.amount)} from ${driver?.name ?? record.driverId} counted. Held for an owner or admin Tier-2 signature.`
+                              : `${money(record.amount)} from ${driver?.name ?? record.driverId} banked to the company account.`
+                            : result.error,
                         );
                       }}
                     >
-                      {record.status === "disputed" ? "Confirm & bank" : "Mark banked"}
+                      {needsTier2(settings.approvals, record.amount)
+                        ? "Count cash"
+                        : record.status === "disputed"
+                          ? "Confirm & bank"
+                          : "Mark banked"}
                     </Button>
                   )}
                 </div>

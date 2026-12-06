@@ -39,6 +39,7 @@ import {
   vehicleForDriver,
   vehicleReadyForDuty,
 } from "@/lib/fleet-sample";
+import { teamEntry } from "@/lib/workflow-links";
 
 const statusOrder = { active: 0, assigned: 1, completed: 2 } as const;
 
@@ -470,7 +471,9 @@ export function DispatchPage() {
     completeAssignment,
     startAssignment,
     cancelAssignment,
+    activeRole,
   } = useDriverState();
+  const teamTarget = teamEntry(activeRole);
   const [assignFor, setAssignFor] = useState<string | null>(null);
   const [assignKind, setAssignKind] = useState<"Street shift" | "Hire">("Street shift");
   const [checkFor, setCheckFor] = useState<string | null>(null);
@@ -824,7 +827,7 @@ export function DispatchPage() {
               <h3>No drivers free</h3>
               <p>Every cleared driver is on a job or booked for a hire.</p>
               <Button size="sm" variant="outline" asChild>
-                <Link to="/team">Review team</Link>
+                <Link to={teamTarget}>Review team</Link>
               </Button>
             </div>
           )}
@@ -845,7 +848,7 @@ export function DispatchPage() {
               <h3>No blocked drivers</h3>
               <p>Every driver is online, cleared, and ready for work.</p>
               <Button size="sm" variant="outline" asChild>
-                <Link to="/team">Manage drivers</Link>
+                <Link to={teamTarget}>Manage drivers</Link>
               </Button>
             </div>
           )}

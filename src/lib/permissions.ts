@@ -19,6 +19,7 @@ export type Capability =
   | "money.manage"
   | "cash.record"
   | "cash.bank"
+  | "cash.signoff"
   | "expenses.manage"
   | "hires.manage"
   | "reports.view"
@@ -53,6 +54,7 @@ const matrix: Record<Capability, AccountRole[]> = {
   "money.manage": ["owner", "admin", "accounting"],
   "cash.record": ["owner", "admin", "manager", "accounting", "driver"],
   "cash.bank": ["owner", "admin", "accounting"],
+  "cash.signoff": ["owner", "admin"],
   "expenses.manage": ["owner", "admin", "accounting"],
   "hires.manage": ["owner", "admin", "manager", "sales"],
   "reports.view": ["owner", "admin", "manager", "accounting", "sales"],

@@ -1,3 +1,10 @@
+export type ApprovalPolicy = {
+  /** Cash hand-ins at or above this amount need a second, signed approval. */
+  tier2Threshold: number;
+  /** When off, every hand-in banks on the first counting decision. */
+  signatureRequired: boolean;
+};
+
 export type AppSettings = {
   registration: string;
   vatNumber: string;
@@ -10,6 +17,7 @@ export type AppSettings = {
     cash: boolean;
     tickets: boolean;
   };
+  approvals: ApprovalPolicy;
 };
 
 export const defaultSettings: AppSettings = {
@@ -23,5 +31,9 @@ export const defaultSettings: AppSettings = {
     compliance: true,
     cash: true,
     tickets: true,
+  },
+  approvals: {
+    tier2Threshold: 50,
+    signatureRequired: true,
   },
 };

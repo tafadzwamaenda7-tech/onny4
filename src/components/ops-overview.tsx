@@ -16,7 +16,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DriverShell } from "@/components/driver-shell";
+import { canOpenRoute, DriverShell } from "@/components/driver-shell";
 import { useDriverState } from "@/components/driver-state";
 import { FleetMap, Metric, Tag } from "@/components/ops-ui";
 import { RideOperationsSummary } from "@/components/ride-ops";
@@ -63,6 +63,7 @@ export function OverviewPage() {
     audit,
     settlements,
     arrests,
+    activeRole,
   } = useDriverState();
 
   const cash = cashTotals(cashRecords);
@@ -247,12 +248,14 @@ export function OverviewPage() {
           </span>
           Bank cash
         </Link>
-        <Link to="/team" className="quick-pill">
-          <span>
-            <UsersRound />
-          </span>
-          Team
-        </Link>
+        {canOpenRoute(activeRole, "/team") && (
+          <Link to="/team" className="quick-pill">
+            <span>
+              <UsersRound />
+            </span>
+            Team
+          </Link>
+        )}
       </div>
 
       <section className="app-section">

@@ -5,6 +5,7 @@ import {
   noDriverRecoveryRoute,
   reviewAllTarget,
   sosActionFor,
+  teamEntry,
   trackingHome,
 } from "@/lib/workflow-links";
 
@@ -19,6 +20,13 @@ describe("workflow links", () => {
   it("recovers a driver into the driver workspace", () => {
     expect(noDriverRecoveryRoute("driver")).toBe("/driver/profile");
     expect(noDriverRecoveryRoute("owner")).toBe("/profile");
+  });
+
+  it("sends team actions to a page the role can actually open", () => {
+    expect(teamEntry("owner")).toBe("/team");
+    expect(teamEntry("admin")).toBe("/team");
+    expect(teamEntry("manager")).toBe("/drivers");
+    expect(teamEntry("accounting")).toBe("/drivers");
   });
 
   it("matches the SOS action to the role capability", () => {

@@ -6375,10 +6375,10 @@ a.driver-copy:hover strong {
 .permission-head,
 .permission-row {
   display: grid;
-  grid-template-columns: minmax(104px, 1.6fr) repeat(7, minmax(38px, 0.5fr));
+  grid-template-columns: minmax(116px, 1.6fr) repeat(7, minmax(46px, 0.5fr));
   align-items: center;
   gap: 8px;
-  min-width: 440px;
+  min-width: 520px;
   padding: 8px 4px;
   border-bottom: 1px solid var(--border);
 }
@@ -6856,6 +6856,7 @@ a.driver-copy:hover strong {
   }
 
   .cash-row > button,
+  .cash-row > .tag,
   .cash-done {
     grid-area: action;
     justify-self: start;
@@ -11666,6 +11667,258 @@ a.location-row:hover {
   .report-actions > button {
     flex: 1;
   }
+}
+
+/* ── Corporate approvals ─────────────────────────────────────────── */
+
+.approval-policy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--s1), var(--s2));
+  box-shadow: var(--shadow-xs);
+}
+
+.approval-policy-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--warm-soft);
+  color: var(--warm);
+}
+
+.approval-policy-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 200px;
+}
+
+.approval-policy-copy strong {
+  font-size: var(--fs-meta);
+}
+
+.approval-policy-copy p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+}
+
+.cash-tier-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warm);
+  font-weight: 500;
+}
+
+.cash-tier-note svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.tier-signature {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--warm-border);
+  border-radius: 14px;
+  background: var(--warm-soft);
+}
+
+.tier-signature-seal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--s1);
+  color: var(--warm);
+}
+
+.tier-signature strong {
+  display: block;
+  font-size: var(--fs-meta);
+}
+
+.tier-signature p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+}
+
+/* ── Owner/admin oversight ───────────────────────────────────────── */
+
+.driver-cash-list {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+}
+
+.driver-cash-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.driver-cash-row:last-child {
+  border-bottom: 0;
+}
+
+.oversight-copy {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 160px;
+}
+
+.oversight-copy strong {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+}
+
+.oversight-copy small {
+  color: var(--muted-foreground);
+  font-size: var(--fs-label);
+}
+
+.oversight-amount {
+  display: grid;
+  justify-items: end;
+  gap: 1px;
+  min-width: 92px;
+}
+
+.oversight-amount strong {
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.oversight-amount small {
+  color: var(--muted-foreground);
+  font-size: var(--fs-label);
+}
+
+.oversight-amount strong.warn {
+  color: var(--warm);
+}
+
+.oversight-amount strong.in {
+  color: var(--success-ink);
+}
+
+.oversight-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ── Role policy & assignment ────────────────────────────────────── */
+
+.role-policy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.role-policy-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-xs);
+}
+
+.role-policy-card.admin {
+  border-color: var(--border-strong);
+  background: var(--s1);
+}
+
+.role-policy-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.role-policy-card.owner .role-policy-mark,
+.role-policy-card.admin .role-policy-mark {
+  background: var(--warm-soft);
+  color: var(--warm);
+}
+
+.role-policy-card > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.role-policy-card strong {
+  font-size: var(--fs-meta);
+}
+
+.role-policy-card p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--fs-label);
+  line-height: 1.45;
+}
+
+.role-change-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.role-change-note.admin {
+  background: var(--warm-soft);
+  color: var(--foreground);
+}
+
+.role-change-note svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.role-change-note p {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 1.45;
+}
+
+.policy-threshold {
+  max-width: 120px;
+  text-align: right;
 }
 
 @media print {

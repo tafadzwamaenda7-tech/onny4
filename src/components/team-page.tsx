@@ -34,7 +34,7 @@ import {
   Tag,
 } from "@/components/ops-ui";
 import { initialsOf, kindLabel, type ChatContact, type ContactKind } from "@/lib/chat-sample";
-import { roleLabel, roleScopes, type StaffRole } from "@/lib/fleet-sample";
+import { roleLabel, roleScopes, type StaffMember, type StaffRole } from "@/lib/fleet-sample";
 import { can } from "@/lib/permissions";
 
 const roleTone: Record<StaffRole, "accent" | "info" | "success" | "warn"> = {
@@ -58,6 +58,7 @@ const accountTone: Record<ContactKind, "accent" | "info" | "success" | "warn" | 
 const capabilityMatrix: {
   capability: string;
   owner: boolean;
+  admin: boolean;
   manager: boolean;
   accounting: boolean;
   sales: boolean;
@@ -67,6 +68,7 @@ const capabilityMatrix: {
   {
     capability: "Dispatch & assignment",
     owner: true,
+    admin: true,
     manager: true,
     accounting: false,
     sales: false,
@@ -76,6 +78,7 @@ const capabilityMatrix: {
   {
     capability: "Drivers & sub-accounts",
     owner: true,
+    admin: true,
     manager: true,
     accounting: false,
     sales: false,
@@ -85,6 +88,7 @@ const capabilityMatrix: {
   {
     capability: "Fleet & compliance",
     owner: true,
+    admin: true,
     manager: true,
     accounting: false,
     sales: false,
@@ -94,6 +98,7 @@ const capabilityMatrix: {
   {
     capability: "Maintenance & faults",
     owner: true,
+    admin: true,
     manager: true,
     accounting: false,
     sales: false,
@@ -101,8 +106,19 @@ const capabilityMatrix: {
     mechanic: true,
   },
   {
-    capability: "Money & expenses",
+    capability: "Record cash hand-ins",
     owner: true,
+    admin: true,
+    manager: true,
+    accounting: true,
+    sales: false,
+    support: false,
+    mechanic: false,
+  },
+  {
+    capability: "Bank & reconcile money",
+    owner: true,
+    admin: true,
     manager: false,
     accounting: true,
     sales: false,
@@ -110,8 +126,29 @@ const capabilityMatrix: {
     mechanic: false,
   },
   {
+    capability: "Tier-2 sign-off",
+    owner: true,
+    admin: true,
+    manager: false,
+    accounting: false,
+    sales: false,
+    support: false,
+    mechanic: false,
+  },
+  {
+    capability: "Tickets & leave decisions",
+    owner: true,
+    admin: true,
+    manager: true,
+    accounting: false,
+    sales: false,
+    support: false,
+    mechanic: false,
+  },
+  {
     capability: "Hires & clients",
     owner: true,
+    admin: true,
     manager: true,
     accounting: false,
     sales: true,
@@ -119,8 +156,9 @@ const capabilityMatrix: {
     mechanic: false,
   },
   {
-    capability: "Inbox & support",
+    capability: "Support & inbox",
     owner: true,
+    admin: true,
     manager: true,
     accounting: false,
     sales: true,
@@ -128,17 +166,19 @@ const capabilityMatrix: {
     mechanic: false,
   },
   {
-    capability: "Audit & proof",
+    capability: "Reports",
     owner: true,
+    admin: true,
     manager: true,
     accounting: true,
-    sales: false,
+    sales: true,
     support: false,
     mechanic: false,
   },
   {
-    capability: "Staff & permissions",
+    capability: "Staff, audit & policy",
     owner: true,
+    admin: true,
     manager: false,
     accounting: false,
     sales: false,
@@ -212,6 +252,78 @@ function AddStaffDialog({ onClose }: { onClose: (saved: boolean) => void }) {
             <UserPlus />
             Send invitation
           </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RoleChangeDialog({
+  member,
+  onClose,
+}: {
+  member: StaffMember;
+  onClose: (message: string) => void;
+}) {
+  const { setStaffRole } = useDriverState();
+  const [role, setRole] = useState<StaffRole>(member.role);
+  const [error, setError] = useState("");
+
+  const policy =
+    role === "admin"
+      ? "Admin mirrors the owner: every cash record, every issue, team and role changes, settings, and Tier-2 signatures."
+      : role === "manager"
+        ? "Manager runs dispatch and operations. They can record cash and decide tickets and leave, but cannot bank money, change roles, or sign Tier-2."
+        : `${roleLabel[role]} sees only its scoped workspace. It cannot change roles or sign Tier-2.`;
+
+  return (
+    <Dialog open onOpenChange={(value) => !value && onClose("")}>
+      <DialogContent>
+        <DialogTitle>Change {member.name}'s role</DialogTitle>
+        <DialogDescription>
+          The role takes effect immediately and is written to the audit trail with the old and new
+          scopes.
+        </DialogDescription>
+        <form
+          className="ops-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const result = setStaffRole(member.id, role);
+            if (!result.ok) {
+              setError(result.error);
+              return;
+            }
+            onClose(`${member.name} is now ${roleLabel[role]} · ${roleScopes[role].join(", ")}.`);
+          }}
+        >
+          <Field label="Role" hint={`Scopes: ${roleScopes[role].join(" · ")}`}>
+            <Choice
+              label={`Role for ${member.name}`}
+              value={role}
+              onChange={(value) => {
+                setRole(value as StaffRole);
+                setError("");
+              }}
+              options={(Object.keys(roleLabel) as StaffRole[]).map((item) => ({
+                value: item,
+                label: roleLabel[item],
+              }))}
+            />
+          </Field>
+          <div className={`role-change-note ${role === "admin" ? "admin" : ""}`}>
+            <ShieldCheck />
+            <p>{policy}</p>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="dialog-actions">
+            <Button type="button" variant="outline" onClick={() => onClose("")}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={role === member.role}>
+              <Check />
+              Save role
+            </Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>
@@ -514,6 +626,7 @@ export function TeamPage() {
   const [partnerOpen, setPartnerOpen] = useState(false);
   const [blacklistOpen, setBlacklistOpen] = useState(false);
   const [editing, setEditing] = useState<ChatContact | null>(null);
+  const [roleEditing, setRoleEditing] = useState<StaffMember | null>(null);
   const [pending, setPending] = useState<PendingRemoval | null>(null);
   const [notice, setNotice] = useState("");
   const [noticeTone, setNoticeTone] = useState<"success" | "warn">("success");
@@ -590,6 +703,45 @@ export function TeamPage() {
         />
       </div>
 
+      <div className="role-policy-grid">
+        <article className="role-policy-card owner">
+          <span className="role-policy-mark">
+            <ShieldCheck />
+          </span>
+          <div>
+            <strong>Owner</strong>
+            <p>Final control. Sees every hand-in and issue, assigns any role, and signs Tier-2.</p>
+          </div>
+          <Tag tone="accent">Full access</Tag>
+        </article>
+        <article className="role-policy-card admin">
+          <span className="role-policy-mark">
+            <KeyRound />
+          </span>
+          <div>
+            <strong>Admin</strong>
+            <p>
+              Owner-level access. Sees every hand-in and issue, manages team and settings, and signs
+              Tier-2.
+            </p>
+          </div>
+          <Tag tone="accent">Owner-level</Tag>
+        </article>
+        <article className="role-policy-card manager">
+          <span className="role-policy-mark">
+            <UsersRound />
+          </span>
+          <div>
+            <strong>Manager</strong>
+            <p>
+              Runs dispatch and operations. Records cash and decides tickets and leave, but cannot
+              bank money or change roles.
+            </p>
+          </div>
+          <Tag tone="info">Operations</Tag>
+        </article>
+      </div>
+
       <div className="role-grid">
         <article className="role-card owner">
           <div className="role-head">
@@ -645,14 +797,20 @@ export function TeamPage() {
             </p>
             <div className="panel-actions">
               {canManageTeam && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setPending({ kind: "staff", id: member.id, label: member.name })}
-                >
-                  <Trash2 />
-                  Remove access
-                </Button>
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setRoleEditing(member)}>
+                    <Pencil />
+                    Change role
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setPending({ kind: "staff", id: member.id, label: member.name })}
+                  >
+                    <Trash2 />
+                    Remove access
+                  </Button>
+                </>
               )}
             </div>
           </article>
@@ -800,7 +958,7 @@ export function TeamPage() {
                     "mechanic",
                   ] as const
                 ).map((role) => {
-                  const allowed = role === "admin" ? row.owner : row[role];
+                  const allowed = row[role];
                   return (
                     <span key={role}>
                       <Tag tone={allowed ? "success" : "neutral"}>
@@ -816,8 +974,9 @@ export function TeamPage() {
             <KeyRound />
             <p>
               <Check aria-hidden="true" /> Allow means the role can open and change the capability.{" "}
-              <Minus aria-hidden="true" /> Block means the screen is hidden or read-only. Owner
-              keeps final control of money and permissions.
+              <Minus aria-hidden="true" /> Block means the screen is hidden or read-only. Admin
+              mirrors Owner. Manager can record cash but cannot bank it or sign Tier-2; only Owner
+              and Admin sign the corporate tier.
             </p>
           </div>
         </Panel>
@@ -998,6 +1157,18 @@ export function TeamPage() {
             setStaffOpen(false);
             if (saved) {
               setNotice("Staff invitation created with a scoped role.");
+              setNoticeTone("success");
+            }
+          }}
+        />
+      )}
+      {roleEditing && (
+        <RoleChangeDialog
+          member={roleEditing}
+          onClose={(message) => {
+            setRoleEditing(null);
+            if (message) {
+              setNotice(message);
               setNoticeTone("success");
             }
           }}

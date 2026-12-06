@@ -223,6 +223,39 @@ a {
   gap: 7px;
 }
 
+.fleet-return {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--on-chrome);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  gap: 7px;
+}
+
+.fleet-return:hover {
+  background: var(--chrome-line);
+  color: var(--on-chrome);
+}
+
+.fleet-return svg {
+  width: 15px;
+  height: 15px;
+  color: var(--lime);
+}
+
+@media (max-width: 640px) {
+  .fleet-return-label {
+    display: none;
+  }
+
+  .fleet-return {
+    padding: 0 9px;
+  }
+}
+
 .app-bar .ask-button:hover,
 .app-bar .bell-button:hover {
   background: var(--chrome-line-strong);

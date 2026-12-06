@@ -34,7 +34,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useDriverState } from "@/components/driver-state";
 import { Tag } from "@/components/ops-ui";
 import { can } from "@/lib/permissions";
-import { bastiReply } from "@/lib/driver-sample";
+import { awaitingTier2 } from "@/lib/approvals";
+import { bastiReply, type Driver, type OwnerProfile } from "@/lib/driver-sample";
 import { roadReportLabels } from "@/lib/road-assistant";
 import {
   cashTotals,
@@ -44,13 +45,80 @@ import {
   money,
   serviceState,
 } from "@/lib/fleet-sample";
-import { accountRoleLabel, accountRoleScopes, type AccountRole } from "@/lib/fleet-sample";
+import {
+  accountRoleLabel,
+  accountRoleScopes,
+  type AccountRole,
+  type StaffMember,
+} from "@/lib/fleet-sample";
 
 function shortDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
   });
+}
+
+function accountInitials(name: string) {
+  return (
+    name
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase() || "?"
+  );
+}
+
+type ActiveAccount = {
+  name: string;
+  initials: string;
+  photo?: string;
+  roleLabel: string;
+  accountId: string;
+};
+
+/** Each role is a separate sub-account with its own identity, not just a label. */
+function activeAccountFor({
+  role,
+  profile,
+  staff,
+  driver,
+}: {
+  role: AccountRole;
+  profile: OwnerProfile;
+  staff: StaffMember[];
+  driver: Driver | undefined;
+}): ActiveAccount {
+  if (role === "owner" || role === "admin") {
+    return {
+      name: profile.name,
+      initials: accountInitials(profile.name),
+      ...(profile.photo ? { photo: profile.photo } : {}),
+      roleLabel: accountRoleLabel[role],
+      accountId: role === "owner" ? "OWN-8801" : "ADM-8802",
+    };
+  }
+  if (role === "driver") {
+    const name = driver?.name ?? "Driver";
+    return {
+      name,
+      initials: accountInitials(name),
+      ...(driver?.photo ? { photo: driver.photo } : {}),
+      roleLabel: accountRoleLabel[role],
+      accountId: driver?.id ?? "DRV",
+    };
+  }
+  const member = staff.find((staffMember) => staffMember.role === role);
+  const name = member?.name ?? accountRoleLabel[role];
+  return {
+    name,
+    initials: accountInitials(name),
+    ...(member?.photo ? { photo: member.photo } : {}),
+    roleLabel: accountRoleLabel[role],
+    accountId: member?.id ?? "STF",
+  };
 }
 
 type AppRoute =
@@ -120,16 +188,30 @@ const roleGroups: Record<AccountRole, NavGroup[]> = {
     },
   ],
   admin: [
-    operations,
+    {
+      label: "Administration",
+      items: [
+        { to: "/", label: "Overview", icon: Home },
+        { to: "/approvals", label: "Approvals", icon: ClipboardCheck },
+        { to: "/team", label: "Team & access", icon: UsersRound },
+        { to: "/money", label: "Money", icon: Wallet },
+        { to: "/reports", label: "Reports", icon: FileBarChart },
+        { to: "/settings", label: "Settings", icon: SlidersHorizontal },
+      ],
+    },
+    {
+      label: "Operations",
+      items: [
+        { to: "/dispatch", label: "Dispatch", icon: Send },
+        { to: "/fleet", label: "Fleet", icon: CarFront },
+        { to: "/drivers", label: "Drivers", icon: UsersRound },
+        { to: "/compliance", label: "Compliance", icon: ShieldCheck },
+        { to: "/shifts", label: "Roster", icon: CalendarClock },
+      ],
+    },
     {
       label: "Company",
-      items: [
-        { to: "/money", label: "Money", icon: Wallet },
-        { to: "/team", label: "Team", icon: UsersRound },
-        { to: "/settings", label: "Settings", icon: SlidersHorizontal },
-        { to: "/support/tickets", label: "Support tickets", icon: LifeBuoy },
-        inbox,
-      ],
+      items: [{ to: "/support/tickets", label: "Support tickets", icon: LifeBuoy }, inbox],
     },
     {
       label: "Account apps",
@@ -142,7 +224,6 @@ const roleGroups: Record<AccountRole, NavGroup[]> = {
       label: "Company",
       items: [
         { to: "/money", label: "Money", icon: Wallet },
-        { to: "/team", label: "Team", icon: UsersRound },
         { to: "/support/tickets", label: "Support tickets", icon: LifeBuoy },
         inbox,
       ],
@@ -229,8 +310,9 @@ const allNavigation: NavItem[] = Object.values(roleGroups)
     (item, index, items) => items.findIndex((candidate) => candidate.to === item.to) === index,
   );
 
-function matchNav(pathname: string): NavItem | undefined {
-  return [...allNavigation]
+function matchNav(pathname: string, groups?: NavGroup[]): NavItem | undefined {
+  const source = groups ? groups.flatMap((group) => group.items) : allNavigation;
+  return [...source]
     .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
     .sort((a, b) => b.to.length - a.to.length)[0];
 }
@@ -263,9 +345,9 @@ const roleDock: Record<AccountRole, DockTab[]> = {
   ],
   admin: [
     { to: "/", label: "Home", icon: Home },
-    { to: "/dispatch", label: "Drive", icon: Navigation },
+    { to: "/approvals", label: "Approvals", icon: ClipboardCheck },
     { to: "/chat", label: "Inbox", icon: MessageCircle },
-    { to: "/drivers", label: "Drivers", icon: UsersRound },
+    { to: "/team", label: "Team", icon: UsersRound },
   ],
   manager: [
     { to: "/", label: "Home", icon: Home },
@@ -306,7 +388,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
   const {
     profile,
     drivers,
-    initials,
+    staff,
     vehicles,
     documents,
     cashRecords,
@@ -327,18 +409,34 @@ export function DriverShell({ children }: { children: ReactNode }) {
     supportTickets,
   } = useDriverState();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const groups = roleGroups[activeRole];
-  const dockTabs = roleDock[activeRole];
-  const activeNav = matchNav(pathname);
-  const profileRoute: AppRoute = activeRole === "driver" ? "/driver/profile" : "/profile";
+  // The driver app is its own sub-account surface. Opening it from the fleet
+  // console should show the driver navigation and driver identity, never the
+  // owner's rail. Only roles whose workspace includes the driver app can open
+  // it; everyone else gets the normal role gate.
+  const driverAppPath = pathname === "/driver" || pathname.startsWith("/driver/");
+  const isDriverApp = driverAppPath && roleRoutes[activeRole].includes("/driver");
+  const effectiveRole: AccountRole = isDriverApp ? "driver" : activeRole;
+  const groups = roleGroups[effectiveRole];
+  const dockTabs = roleDock[effectiveRole];
+  const activeNav = matchNav(pathname, groups);
+  const globalNav = matchNav(pathname);
+  const profileRoute: AppRoute = effectiveRole === "driver" ? "/driver/profile" : "/profile";
   const current = pathname.startsWith("/track/")
     ? "Live tracking"
-    : (activeNav?.label ?? (pathname === "/profile" ? "Profile" : "Overview"));
-  const allowedRoutes = roleRoutes[activeRole];
+    : (activeNav?.label ?? globalNav?.label ?? (pathname === "/profile" ? "Profile" : "Overview"));
+  const allowedRoutes = roleRoutes[effectiveRole];
   const blocked =
-    (activeNav !== undefined && !roleAllowsRoute(activeRole, pathname)) ||
-    (pathname === "/profile" && activeRole === "driver");
+    (globalNav !== undefined && !roleAllowsRoute(effectiveRole, pathname)) ||
+    (pathname === "/profile" && effectiveRole === "driver");
   const activeDriver = drivers.find((driver) => driver.id === actingDriverId) ?? drivers[0];
+  const activeAccount = activeAccountFor({
+    role: effectiveRole,
+    profile,
+    staff,
+    driver: activeDriver,
+  });
+  const fleetHome: AppRoute = roleGroups[activeRole][0]?.items[0]?.to ?? "/";
+  const showFleetReturn = isDriverApp && activeRole !== "driver";
   const activeVehicle = activeDriver
     ? vehicles.find((vehicle) => vehicle.id === activeDriver.vehicleId)
     : undefined;
@@ -368,13 +466,25 @@ export function DriverShell({ children }: { children: ReactNode }) {
 
   const cashAlerts: ShellAlert[] = cashRecords
     .filter((record) => record.status !== "banked")
-    .map((record) => ({
-      id: record.id,
-      title: `${drivers.find((driver) => driver.id === record.driverId)?.name ?? record.driverId} cash ${record.status}`,
-      detail: `${money(record.amount)} · recorded ${shortDate(record.date)}`,
-      to: "/money",
-      tone: record.status === "overdue" ? "danger" : "warn",
-    }));
+    .map((record) => {
+      const name = drivers.find((driver) => driver.id === record.driverId)?.name ?? record.driverId;
+      if (awaitingTier2(record)) {
+        return {
+          id: record.id,
+          title: `Tier-2 signature · ${name}`,
+          detail: `${money(record.amount)} counted · owner or admin signs before banking`,
+          to: "/approvals",
+          tone: "warn",
+        };
+      }
+      return {
+        id: record.id,
+        title: `${name} cash ${record.status}`,
+        detail: `${money(record.amount)} · recorded ${shortDate(record.date)}`,
+        to: "/money",
+        tone: record.status === "overdue" ? "danger" : "warn",
+      };
+    });
 
   const driverDocs = activeVehicle
     ? complianceAlerts(vehicles, documents).filter(
@@ -498,7 +608,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
   const upcomingHires = hires.filter((hire) => hire.status === "upcoming");
 
   const alerts: ShellAlert[] =
-    activeRole === "driver"
+    effectiveRole === "driver"
       ? [
           ...driverSosAlert,
           ...driverRoadAlerts,
@@ -538,12 +648,12 @@ export function DriverShell({ children }: { children: ReactNode }) {
               tone: "warn",
             })),
         ]
-      : activeRole === "accounting"
+      : effectiveRole === "accounting"
         ? (settings.alerts.cash ? cashAlerts : []).map((alert): ShellAlert => ({
             ...alert,
             to: "/accounting",
           }))
-        : activeRole === "sales"
+        : effectiveRole === "sales"
           ? upcomingHires.map((hire): ShellAlert => ({
               id: hire.id,
               title: `${hire.client} · ${hire.destination}`,
@@ -551,7 +661,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
               to: "/sales",
               tone: "info",
             }))
-          : activeRole === "support"
+          : effectiveRole === "support"
             ? [
                 ...staffSosAlerts,
                 ...staffIncidentAlerts,
@@ -566,7 +676,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
                   };
                 }),
               ]
-            : activeRole === "mechanic"
+            : effectiveRole === "mechanic"
               ? [
                   ...openFaultList.map((fault): ShellAlert => ({
                     id: fault.id,
@@ -586,8 +696,10 @@ export function DriverShell({ children }: { children: ReactNode }) {
               : [
                   ...staffSosAlerts,
                   ...staffIncidentAlerts,
-                  ...(activeRole === "owner" || activeRole === "manager" ? pendingLeaveAlerts : []),
-                  ...(activeRole === "owner" || activeRole === "manager"
+                  ...(effectiveRole === "owner" || effectiveRole === "manager"
+                    ? pendingLeaveAlerts
+                    : []),
+                  ...(effectiveRole === "owner" || effectiveRole === "manager"
                     ? (settings.alerts.tickets ? arrests : [])
                         .filter((record) => record.approval === "pending")
                         .map((record): ShellAlert => ({
@@ -606,17 +718,17 @@ export function DriverShell({ children }: { children: ReactNode }) {
   const alertCount = alerts.length;
 
   const menuStats: { value: string; label: string }[] =
-    activeRole === "driver"
+    effectiveRole === "driver"
       ? [
           { value: money(driverOwed), label: "Cash to hand in" },
           { value: String(driverFaults.length + driverDocs.length), label: "Vehicle alerts" },
         ]
-      : activeRole === "accounting"
+      : effectiveRole === "accounting"
         ? [
             { value: String(cashAlerts.length), label: "Cash to bank" },
             { value: money(cash.outstanding), label: "Outstanding" },
           ]
-        : activeRole === "sales"
+        : effectiveRole === "sales"
           ? [
               { value: String(upcomingHires.length), label: "Upcoming hires" },
               {
@@ -624,7 +736,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
                 label: "Pipeline",
               },
             ]
-          : activeRole === "support"
+          : effectiveRole === "support"
             ? [
                 {
                   value: String(
@@ -636,26 +748,29 @@ export function DriverShell({ children }: { children: ReactNode }) {
                 },
                 { value: String(unreadTotal), label: "Unread messages" },
               ]
-            : activeRole === "mechanic"
+            : effectiveRole === "mechanic"
               ? [
                   { value: String(openFaultList.length), label: "Open faults" },
                   { value: String(serviceDueList.length), label: "Service due" },
                 ]
               : [
-                  { value: String(alertCount), label: "Compliance alerts" },
+                  {
+                    value: String(cashRecords.filter(awaitingTier2).length),
+                    label: "Tier-2 waiting",
+                  },
                   { value: money(cash.outstanding), label: "Cash not banked" },
                 ];
 
   const suggestions =
-    activeRole === "driver"
+    effectiveRole === "driver"
       ? ["My trip", "Cash to hand in", "Vehicle alerts"]
-      : activeRole === "accounting"
+      : effectiveRole === "accounting"
         ? ["Cash not banked", "Settlements", "Expenses"]
-        : activeRole === "sales"
+        : effectiveRole === "sales"
           ? ["Upcoming hires", "Clients", "Pipeline value"]
-          : activeRole === "support"
+          : effectiveRole === "support"
             ? ["Waiting threads", "Drivers online", "Cash follow-ups"]
-            : activeRole === "mechanic"
+            : effectiveRole === "mechanic"
               ? ["Open faults", "Service due", "Parts fitted"]
               : ["My drivers", "Compliance alerts", "Cash not banked"];
 
@@ -674,19 +789,19 @@ export function DriverShell({ children }: { children: ReactNode }) {
     if (to === "/chat" && unreadTotal) return String(unreadTotal);
     if (to === "/approvals") {
       const waiting =
-        (can(activeRole, "tickets.decide")
+        (can(effectiveRole, "tickets.decide")
           ? arrests.filter((record) => record.approval === "pending").length
           : 0) +
-        (can(activeRole, "leave.decide")
+        (can(effectiveRole, "leave.decide")
           ? leaveRequests.filter((request) => request.status === "pending").length
           : 0) +
-        (can(activeRole, "cash.bank")
+        (can(effectiveRole, "cash.bank")
           ? cashRecords.filter((record) => record.status !== "banked").length
           : 0);
       return waiting ? String(waiting) : null;
     }
     if (to === "/support/tickets") {
-      if (!can(activeRole, "support.tickets")) return null;
+      if (!can(effectiveRole, "support.tickets")) return null;
       const open = supportTickets.filter(
         (ticket) => ticket.status !== "resolved" && ticket.status !== "closed",
       ).length;
@@ -757,7 +872,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
             ON
           </span>
           <span className="sidebar-brand-copy">
-            <strong>Onny4 taxis</strong> <small>Fleet OS</small>
+            <strong>{profile.fleet}</strong> <small>Fleet OS</small>
           </span>
         </Link>
         <div className="sidebar-scroll">{navLinks(undefined, "sidebar")}</div>
@@ -765,13 +880,20 @@ export function DriverShell({ children }: { children: ReactNode }) {
           <Link
             to={profileRoute}
             className="sidebar-account"
-            aria-label={`Open profile for ${profile.name}`}
+            aria-label={`Open profile for ${activeAccount.name}`}
           >
             <span className="sidebar-avatar" aria-hidden="true">
-              {profile.photo ? <img src={profile.photo} alt="" /> : initials}
+              {activeAccount.photo ? (
+                <img src={activeAccount.photo} alt="" />
+              ) : (
+                activeAccount.initials
+              )}
             </span>
             <span className="sidebar-account-copy">
-              <strong>{profile.name}</strong> <small>{accountRoleLabel[activeRole]}</small>
+              <strong>{activeAccount.name}</strong>{" "}
+              <small>
+                {activeAccount.roleLabel} · {activeAccount.accountId}
+              </small>
             </span>
             <ChevronRight aria-hidden="true" />
           </Link>
@@ -792,25 +914,34 @@ export function DriverShell({ children }: { children: ReactNode }) {
           <div className="app-bar-inner">
             <Link to={roleHome} className="app-brand">
               <span className="app-brand-copy">
-                <strong>{profile.name}</strong> <small>Fleet OS</small>
+                <strong>{profile.fleet}</strong> <small>Fleet OS</small>
               </span>
             </Link>
 
             <div className="app-context">
               <strong>{current}</strong>{" "}
               <small>
-                {accountRoleLabel[activeRole]} · {profile.fleet}
+                {activeAccount.roleLabel} · {activeAccount.accountId}
+                {isDriverApp && activeRole !== "driver" ? " · driver preview" : ""}
               </small>
             </div>
 
             <div className="app-bar-actions">
+              {showFleetReturn && (
+                <Button variant="ghost" size="sm" className="fleet-return" asChild>
+                  <Link to={fleetHome}>
+                    <Building2 aria-hidden="true" />
+                    <span className="fleet-return-label">Fleet console</span>
+                  </Link>
+                </Button>
+              )}
               <Link
                 to={profileRoute}
-                className={`role-chip ${activeRole === "owner" ? "" : "acting"}`}
-                aria-label={`Active role: ${accountRoleLabel[activeRole]}. Manage roles in your profile`}
+                className={`role-chip ${effectiveRole === "owner" ? "" : "acting"}`}
+                aria-label={`Active role: ${activeAccount.roleLabel}. Manage roles in your profile`}
               >
                 <ShieldCheck aria-hidden="true" />
-                {accountRoleLabel[activeRole]}
+                {activeAccount.roleLabel}
               </Link>
               <Button
                 variant="ghost"
@@ -838,8 +969,16 @@ export function DriverShell({ children }: { children: ReactNode }) {
                   </>
                 )}
               </Button>
-              <Link to={profileRoute} className="avatar topbar-avatar" aria-label="Open my profile">
-                {profile.photo ? <img src={profile.photo} alt="" /> : initials}
+              <Link
+                to={profileRoute}
+                className="avatar topbar-avatar"
+                aria-label={`Open profile for ${activeAccount.name}`}
+              >
+                {activeAccount.photo ? (
+                  <img src={activeAccount.photo} alt="" />
+                ) : (
+                  activeAccount.initials
+                )}
               </Link>
             </div>
           </div>
@@ -852,15 +991,16 @@ export function DriverShell({ children }: { children: ReactNode }) {
                 <span className="access-blocked-icon" aria-hidden="true">
                   <ShieldCheck />
                 </span>
-                <p className="eyebrow">Role scope · {accountRoleLabel[activeRole]}</p>
+                <p className="eyebrow">Role scope · {activeAccount.roleLabel}</p>
                 <h1 id="access-blocked-title">{current} is outside this role</h1>
                 <p>
-                  The {accountRoleLabel[activeRole].toLowerCase()} workspace covers{" "}
-                  {accountRoleScopes[activeRole].join(", ")}. This screen belongs to another role.
+                  The {activeAccount.roleLabel.toLowerCase()} workspace covers{" "}
+                  {accountRoleScopes[effectiveRole].join(", ")}. This screen belongs to another
+                  role.
                 </p>
                 <div className="access-blocked-actions">
                   <Button asChild>
-                    <Link to={roleHome}>Open {accountRoleLabel[activeRole]} workspace</Link>
+                    <Link to={roleHome}>Open {activeAccount.roleLabel} workspace</Link>
                   </Button>
                   {activeRole === "owner" ? (
                     <Button variant="outline" asChild>
@@ -927,10 +1067,9 @@ export function DriverShell({ children }: { children: ReactNode }) {
 
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogContent className="menu-sheet app-dialog">
-          <DialogTitle>{accountRoleLabel[activeRole]} menu</DialogTitle>
+          <DialogTitle>{activeAccount.roleLabel} menu</DialogTitle>
           <DialogDescription>
-            {profile.fleet === profile.name ? profile.name : `${profile.name} · ${profile.fleet}`} ·{" "}
-            {accountRoleScopes[activeRole].join(" · ")}
+            {activeAccount.name} · {profile.fleet} · {accountRoleScopes[effectiveRole].join(" · ")}
           </DialogDescription>
           <div className="menu-summary">
             {menuStats.map((stat) => (
@@ -943,7 +1082,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
           <Button variant="outline" asChild>
             <Link to={profileRoute} onClick={() => setMenuOpen(false)}>
               <UserRound aria-hidden="true" />
-              {activeRole === "driver" ? "My driver profile" : "Fleet profile & roles"}
+              {effectiveRole === "driver" ? "My driver profile" : "Fleet profile & roles"}
             </Link>
           </Button>
         </DialogContent>
@@ -953,7 +1092,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
         <DialogContent className="app-dialog">
           <DialogTitle>Notifications</DialogTitle>
           <DialogDescription>
-            {accountRoleLabel[activeRole]} alerts · {profile.fleet}
+            {activeAccount.roleLabel} alerts · {activeAccount.name}
           </DialogDescription>
           {alerts.length ? (
             <div className="dialog-section">
@@ -981,9 +1120,7 @@ export function DriverShell({ children }: { children: ReactNode }) {
             <div className="empty-state compact">
               <Bell aria-hidden="true" />
               <h3>All caught up</h3>
-              <p>
-                No alerts for this {accountRoleLabel[activeRole].toLowerCase()} account right now.
-              </p>
+              <p>No alerts for this {activeAccount.roleLabel.toLowerCase()} account right now.</p>
             </div>
           )}
         </DialogContent>
@@ -1041,6 +1178,19 @@ export function DriverShell({ children }: { children: ReactNode }) {
 
 export function workspaceRoute(role: AccountRole): AppRoute {
   return roleGroups[role][0]?.items[0]?.to ?? "/";
+}
+
+/** The sidebar/menu navigation for a role, without icons. */
+export function navigationFor(role: AccountRole) {
+  return roleGroups[role].map((group) => ({
+    label: group.label,
+    items: group.items.map((item) => ({ to: item.to, label: item.label })),
+  }));
+}
+
+/** The mobile dock tabs for a role. */
+export function dockFor(role: AccountRole) {
+  return roleDock[role].map((tab) => ({ to: tab.to, label: tab.label }));
 }
 
 /** Reuse the shell's route gate so shared screens never link somewhere the role cannot open. */

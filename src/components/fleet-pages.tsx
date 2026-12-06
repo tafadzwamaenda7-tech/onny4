@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { canOpenRoute } from "@/components/driver-shell";
 import { useDriverState } from "@/components/driver-state";
 import { EvidencePicker, AttachmentLink } from "@/components/evidence-picker";
 import {
@@ -1997,26 +1998,44 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
 
           <Panel title="Assigned driver">
             {driver ? (
-              <Link
-                to="/drivers/$driverId"
-                params={{ driverId: driver.id }}
-                className="assigned-driver"
-              >
-                <span className="avatar">
-                  {driver.name
-                    .split(" ")
-                    .slice(0, 2)
-                    .map((part) => part[0])
-                    .join("")}
-                </span>
-                <span>
-                  <strong>{driver.name}</strong>{" "}
-                  <small>
-                    {driver.id} · {driver.phone}
-                  </small>
-                </span>
-                <ChevronRight />
-              </Link>
+              canOpenRoute(activeRole, "/drivers") ? (
+                <Link
+                  to="/drivers/$driverId"
+                  params={{ driverId: driver.id }}
+                  className="assigned-driver"
+                >
+                  <span className="avatar">
+                    {driver.name
+                      .split(" ")
+                      .slice(0, 2)
+                      .map((part) => part[0])
+                      .join("")}
+                  </span>
+                  <span>
+                    <strong>{driver.name}</strong>{" "}
+                    <small>
+                      {driver.id} · {driver.phone}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </Link>
+              ) : (
+                <div className="assigned-driver">
+                  <span className="avatar">
+                    {driver.name
+                      .split(" ")
+                      .slice(0, 2)
+                      .map((part) => part[0])
+                      .join("")}
+                  </span>
+                  <span>
+                    <strong>{driver.name}</strong>{" "}
+                    <small>
+                      {driver.id} · {driver.phone}
+                    </small>
+                  </span>
+                </div>
+              )
             ) : (
               <p className="muted-copy">No driver assigned. Use Dispatch to assign this vehicle.</p>
             )}

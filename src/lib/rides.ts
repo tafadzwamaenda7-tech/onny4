@@ -484,7 +484,8 @@ export const defaultContinuousRides: Record<string, boolean> = {
 };
 
 export function roundMoney(value: number) {
-  return Math.round(value * 100) / 100;
+  const rounded = Math.round(value * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 export function rideGross(ride: Pick<RideOffer, "fare" | "surge">) {

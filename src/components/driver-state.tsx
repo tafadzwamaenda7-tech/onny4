@@ -7,6 +7,7 @@ import {
   type RoadReportKind,
 } from "@/lib/road-assistant";
 import type { LonLat } from "@/lib/road-route";
+import { awaitingTier2, needsTier2, signatureMatches } from "@/lib/approvals";
 import { can, deniedMessage } from "@/lib/permissions";
 import {
   clearDemoSnapshot,
@@ -310,7 +311,7 @@ type NewRoadReport = {
   delayMinutes: number;
 };
 
-type AssignResult = { ok: true; id: string } | { ok: false; error: string };
+type AssignResult = { ok: true; id: string; held?: boolean } | { ok: false; error: string };
 
 type NewCheck = {
   driverId: string;
@@ -573,10 +574,11 @@ type FleetState = {
   logExpense: (input: NewExpense) => void;
   deleteExpense: (id: string) => void;
   recordCash: (input: NewCash) => void;
-  markCashBanked: (id: string) => void;
+  markCashBanked: (id: string) => AssignResult;
   confirmCashHandIn: (id: string) => AssignResult;
+  signOffCashHandIn: (id: string, signature: string) => AssignResult;
   disputeCashHandIn: (id: string, note: string) => AssignResult;
-  bankAllCash: () => { count: number; total: number };
+  bankAllCash: () => { count: number; total: number; held: number };
   assignJob: (input: NewAssignment) => AssignResult;
   createHire: (input: NewHire) => AssignResult;
   updateHire: (id: string, input: NewHire) => AssignResult;
@@ -730,7 +732,14 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
       if (stored.reconciliationRuns !== undefined) {
         setReconciliationRuns(stored.reconciliationRuns);
       }
-      if (stored.settings !== undefined) setSettings(stored.settings);
+      if (stored.settings !== undefined) {
+        setSettings({
+          ...defaultSettings,
+          ...stored.settings,
+          alerts: { ...defaultSettings.alerts, ...(stored.settings.alerts ?? {}) },
+          approvals: { ...defaultSettings.approvals, ...(stored.settings.approvals ?? {}) },
+        });
+      }
       if (stored.rides !== undefined) setRides(stored.rides);
       if (stored.quests !== undefined) setQuests(stored.quests);
       if (stored.cashouts !== undefined) setCashouts(stored.cashouts);
@@ -748,7 +757,6 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     }
     setHydrated(true);
     // Runs once on mount; every later change is persisted by the effect below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -863,11 +871,14 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
       ...current,
       ...patch,
       alerts: { ...current.alerts, ...(patch.alerts ?? {}) },
+      approvals: { ...current.approvals, ...(patch.approvals ?? {}) },
     }));
     logAudit(
       "Updated company settings",
       profile.name,
-      `${patch.timezone ?? settings.timezone} · alert rules saved`,
+      patch.approvals
+        ? `Tier-2 signature at $${patch.approvals.tier2Threshold ?? settings.approvals.tier2Threshold} · ${(patch.approvals.signatureRequired ?? settings.approvals.signatureRequired) ? "on" : "off"}`
+        : `${patch.timezone ?? settings.timezone} · alert rules saved`,
     );
     return { ok: true, id: "settings" };
   }
@@ -3299,9 +3310,36 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function markCashBanked(id: string) {
-    if (!can(activeRole, "cash.bank")) return;
+  function markCashBanked(id: string): AssignResult {
+    if (!can(activeRole, "cash.bank")) {
+      return { ok: false, error: deniedMessage("cash.bank") };
+    }
     const record = cashRecords.find((item) => item.id === id);
+    if (!record) return { ok: false, error: "That hand-in is no longer on file." };
+    if (record.status === "banked") {
+      return { ok: false, error: "This hand-in is already banked." };
+    }
+    if (needsTier2(settings.approvals, record.amount)) {
+      setCashRecords((items) =>
+        items.map((item) => {
+          if (item.id !== id) return item;
+          const { disputeNote: _cleared, ...rest } = item;
+          return {
+            ...rest,
+            status: "pending",
+            tier2Required: true,
+            firstApprovedBy: profile.name,
+            firstApprovedOn: SAMPLE_TODAY,
+          };
+        }),
+      );
+      logAudit(
+        "Counted a cash hand-in · Tier-1",
+        `${record.id} · $${record.amount.toFixed(2)}`,
+        "Waiting for an owner or admin Tier-2 signature",
+      );
+      return { ok: true, id, held: true };
+    }
     setCashRecords((items) =>
       items.map((item) =>
         item.id === id
@@ -3311,17 +3349,17 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
               reference: "Settled to company · CBZ",
               confirmedBy: profile.name,
               confirmedOn: SAMPLE_TODAY,
+              tier2Required: false,
             }
           : item,
       ),
     );
-    if (record) {
-      logAudit(
-        "Marked driver cash banked",
-        `${record.id} · $${record.amount.toFixed(2)}`,
-        "Company account CBZ •••• 4821",
-      );
-    }
+    logAudit(
+      "Marked driver cash banked",
+      `${record.id} · $${record.amount.toFixed(2)}`,
+      "Company account CBZ •••• 4821",
+    );
+    return { ok: true, id };
   }
 
   function confirmCashHandIn(id: string): AssignResult {
@@ -3333,6 +3371,30 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     if (record.status === "banked") {
       return { ok: false, error: "This hand-in was already confirmed and banked." };
     }
+    const tier2 = needsTier2(settings.approvals, record.amount);
+    const driver = drivers.find((item) => item.id === record.driverId);
+    if (tier2) {
+      // Tier-1: count the cash and hold it until an owner or admin signs off.
+      setCashRecords((items) =>
+        items.map((item) => {
+          if (item.id !== id) return item;
+          const { disputeNote: _cleared, ...rest } = item;
+          return {
+            ...rest,
+            status: "pending",
+            tier2Required: true,
+            firstApprovedBy: profile.name,
+            firstApprovedOn: SAMPLE_TODAY,
+          };
+        }),
+      );
+      logAudit(
+        "Counted a cash hand-in · Tier-1",
+        `${record.id} · ${driver?.name ?? record.driverId}`,
+        `$${record.amount.toFixed(2)} counted · waiting for Tier-2 signature`,
+      );
+      return { ok: true, id };
+    }
     setCashRecords((items) =>
       items.map((item) =>
         item.id === id
@@ -3342,15 +3404,61 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
               reference: "Settled to company · CBZ",
               confirmedBy: profile.name,
               confirmedOn: SAMPLE_TODAY,
+              tier2Required: false,
+            }
+          : item,
+      ),
+    );
+    logAudit(
+      "Confirmed a driver cash hand-in",
+      `${record.id} · ${driver?.name ?? record.driverId}`,
+      `$${record.amount.toFixed(2)} counted and banked to CBZ`,
+    );
+    return { ok: true, id };
+  }
+
+  function signOffCashHandIn(id: string, signature: string): AssignResult {
+    if (!can(activeRole, "cash.signoff")) {
+      return { ok: false, error: deniedMessage("cash.signoff") };
+    }
+    const record = cashRecords.find((item) => item.id === id);
+    if (!record) return { ok: false, error: "That hand-in is no longer on file." };
+    if (record.status === "banked") {
+      return { ok: false, error: "This hand-in is already signed and banked." };
+    }
+    if (!record.tier2Required) {
+      return { ok: false, error: "This hand-in does not need a Tier-2 signature." };
+    }
+    if (record.status !== "pending") {
+      return { ok: false, error: "Count the hand-in again before signing it off." };
+    }
+    if (!signatureMatches(signature, profile.name)) {
+      return {
+        ok: false,
+        error: `Type your full name exactly as signed in (${profile.name}) to approve.`,
+      };
+    }
+    setCashRecords((items) =>
+      items.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "banked",
+              reference: "Settled to company · CBZ",
+              confirmedBy: item.firstApprovedBy ?? profile.name,
+              confirmedOn: item.firstApprovedOn ?? SAMPLE_TODAY,
+              secondApprovedBy: profile.name,
+              secondApprovedOn: SAMPLE_TODAY,
+              signature: signature.trim(),
             }
           : item,
       ),
     );
     const driver = drivers.find((item) => item.id === record.driverId);
     logAudit(
-      "Confirmed a driver cash hand-in",
+      "Signed off a Tier-2 cash hand-in",
       `${record.id} · ${driver?.name ?? record.driverId}`,
-      `$${record.amount.toFixed(2)} counted and banked to CBZ`,
+      `$${record.amount.toFixed(2)} · signed as ${signature.trim()}`,
     );
     return { ok: true, id };
   }
@@ -3368,15 +3476,21 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
       return { ok: false, error: "Tell the driver what does not match before disputing." };
     }
     setCashRecords((items) =>
-      items.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              status: "disputed",
-              disputeNote: note.trim(),
-            }
-          : item,
-      ),
+      items.map((item) => {
+        if (item.id !== id) return item;
+        const {
+          secondApprovedBy: _secondApprovedBy,
+          secondApprovedOn: _secondApprovedOn,
+          signature: _signature,
+          ...rest
+        } = item;
+        return {
+          ...rest,
+          status: "disputed",
+          disputeNote: note.trim(),
+          tier2Required: false,
+        };
+      }),
     );
     const driver = drivers.find((item) => item.id === record.driverId);
     logAudit(
@@ -3388,15 +3502,17 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
   }
 
   function bankAllCash() {
-    if (!can(activeRole, "cash.bank")) return { count: 0, total: 0 };
-    const outstanding = cashRecords.filter(
+    if (!can(activeRole, "cash.bank")) return { count: 0, total: 0, held: 0 };
+    const waiting = cashRecords.filter(
       (item) => item.status === "pending" || item.status === "overdue",
     );
-    if (!outstanding.length) return { count: 0, total: 0 };
+    const outstanding = waiting.filter((item) => !awaitingTier2(item));
+    const held = waiting.length - outstanding.length;
+    if (!outstanding.length) return { count: 0, total: 0, held };
     const total = outstanding.reduce((sum, item) => sum + item.amount, 0);
     setCashRecords((items) =>
       items.map((item) =>
-        item.status === "pending" || item.status === "overdue"
+        (item.status === "pending" || item.status === "overdue") && !awaitingTier2(item)
           ? {
               ...item,
               status: "banked",
@@ -3421,9 +3537,9 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     logAudit(
       "Banked all driver cash",
       `${outstanding.length} record${outstanding.length === 1 ? "" : "s"}`,
-      `CBZ deposit · $${total.toFixed(2)}`,
+      `CBZ deposit · $${total.toFixed(2)}${held ? ` · ${held} held for Tier-2` : ""}`,
     );
-    return { count: outstanding.length, total };
+    return { count: outstanding.length, total, held };
   }
 
   function runReconciliation(note: string): AssignResult {
@@ -4474,6 +4590,7 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
         recordCash,
         markCashBanked,
         confirmCashHandIn,
+        signOffCashHandIn,
         disputeCashHandIn,
         bankAllCash,
         runReconciliation,

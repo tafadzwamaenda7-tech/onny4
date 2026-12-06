@@ -1,7 +1,19 @@
 import { useState } from "react";
-import { Banknote, CalendarClock, Check, CircleAlert, ClipboardCheck, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  Banknote,
+  CalendarClock,
+  Check,
+  CircleAlert,
+  ClipboardCheck,
+  LockKeyhole,
+  PenLine,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DriverShell } from "@/components/driver-shell";
 import { useDriverState } from "@/components/driver-state";
@@ -12,6 +24,7 @@ import {
   VerificationApprovalsPanel,
   type RideNotify,
 } from "@/components/ride-ops";
+import { awaitingTier2, needsTier2, policyLabel, tier2Summary } from "@/lib/approvals";
 import { money } from "@/lib/fleet-sample";
 import { can } from "@/lib/permissions";
 
@@ -27,10 +40,13 @@ function formatRange(from: string, to: string) {
 }
 
 type DeclineTarget = { kind: "leave" | "cash"; id: string; name: string } | null;
+type SignTarget = { id: string; name: string; amount: number } | null;
 type Feedback = { tone: "success" | "warn"; text: string } | null;
 
 export function ApprovalsPage() {
   const {
+    profile,
+    settings,
     arrests,
     leaveRequests,
     cashRecords,
@@ -40,16 +56,21 @@ export function ApprovalsPage() {
     decideTicket,
     decideLeave,
     confirmCashHandIn,
+    signOffCashHandIn,
     disputeCashHandIn,
   } = useDriverState();
   const canTickets = can(activeRole, "tickets.decide");
   const canLeave = can(activeRole, "leave.decide");
   const canCash = can(activeRole, "cash.bank");
+  const canSignOff = can(activeRole, "cash.signoff");
   const canManageDocs = can(activeRole, "driverdocs.manage");
   const allowed = canTickets || canLeave || canCash || canManageDocs;
 
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [declining, setDeclining] = useState<DeclineTarget>(null);
+  const [signing, setSigning] = useState<SignTarget>(null);
+  const [signature, setSignature] = useState("");
+  const [signError, setSignError] = useState("");
   const [reason, setReason] = useState("");
 
   const notify: RideNotify = (tone, text) => setFeedback({ tone, text });
@@ -60,8 +81,12 @@ export function ApprovalsPage() {
     ? cashRecords.filter((record) => record.status === "pending" || record.status === "overdue")
     : [];
   const disputed = canCash ? cashRecords.filter((record) => record.status === "disputed") : [];
+  const awaitingVisible = canSignOff
+    ? awaiting.filter((record) => !awaitingTier2(record))
+    : awaiting;
   const cashQueue = [...disputed, ...awaiting];
   const cashValue = cashQueue.reduce((total, record) => total + record.amount, 0);
+  const tier2 = canCash ? tier2Summary(cashRecords) : { count: 0, total: 0, records: [] };
   const ticketValue = tickets.reduce((total, record) => total + record.fine, 0);
   const leaveDays = leave.reduce((total, request) => total + request.days, 0);
   const waiting = tickets.length + leave.length + cashQueue.length;
@@ -83,11 +108,37 @@ export function ApprovalsPage() {
     applyResult(decideLeave(id, decision), `Leave ${decision}.`);
   }
 
-  function confirmCash(id: string, name: string) {
+  function confirmCash(id: string, name: string, amount: number) {
+    const tier2Needed = needsTier2(settings.approvals, amount);
     applyResult(
       confirmCashHandIn(id),
-      `${name} hand-in confirmed and banked to the company account.`,
+      tier2Needed
+        ? `${name}'s cash was counted. It is held for an owner or admin Tier-2 signature.`
+        : `${name} hand-in confirmed and banked to the company account.`,
     );
+  }
+
+  function openSignOff(id: string, name: string, amount: number) {
+    setFeedback(null);
+    setSignature("");
+    setSignError("");
+    setSigning({ id, name, amount });
+  }
+
+  function submitSignOff() {
+    if (!signing) return;
+    const result = signOffCashHandIn(signing.id, signature);
+    if (!result.ok) {
+      setSignError(result.error);
+      return;
+    }
+    setFeedback({
+      tone: "success",
+      text: `${signing.name}'s ${money(signing.amount)} hand-in signed off and banked. Tier-2 approval is complete.`,
+    });
+    setSigning(null);
+    setSignature("");
+    setSignError("");
   }
 
   function confirmDecline() {
@@ -130,7 +181,6 @@ export function ApprovalsPage() {
           </Tag>
         }
       />
-
       {!allowed && (
         <Notice tone="warn">
           <CircleAlert />
@@ -147,6 +197,97 @@ export function ApprovalsPage() {
 
       {allowed && (
         <>
+          <div className="approval-policy">
+            <span className="approval-policy-icon">
+              <ShieldCheck />
+            </span>
+            <div className="approval-policy-copy">
+              <strong>Corporate approval policy</strong>
+              <p>{policyLabel(settings.approvals)}</p>
+            </div>
+            <Tag tone={settings.approvals.signatureRequired ? "accent" : "neutral"}>
+              {settings.approvals.signatureRequired
+                ? `Tier-2 · ${money(settings.approvals.tier2Threshold)}+`
+                : "Single approval"}
+            </Tag>
+            {canSignOff && (
+              <Button size="sm" variant="ghost" asChild>
+                <Link to="/settings">
+                  <PenLine />
+                  Edit policy
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          {canSignOff && (
+            <Panel
+              title="Tier-2 sign-off"
+              subtitle="High-value hand-ins counted by the team that need an owner or admin signature before they bank"
+              action={
+                <Tag tone={tier2.count ? "warn" : "success"}>
+                  {tier2.count ? `${tier2.count} waiting · ${money(tier2.total)}` : "Signed"}
+                </Tag>
+              }
+            >
+              {tier2.count ? (
+                <div className="record-list">
+                  {tier2.records.map((record) => {
+                    const driver = drivers.find((item) => item.id === record.driverId);
+                    const name = driver?.name ?? record.driverId;
+                    return (
+                      <div className="cash-row tier2" key={record.id}>
+                        <span className="cash-state pending">
+                          <LockKeyhole />
+                        </span>
+                        <span className="cash-copy">
+                          <strong>{name}</strong>{" "}
+                          <small>
+                            {record.id} · {record.reference}
+                          </small>
+                          <small>
+                            Counted by {record.firstApprovedBy ?? record.recordedBy}
+                            {record.firstApprovedOn
+                              ? ` · ${formatDay(record.firstApprovedOn)}`
+                              : ""}{" "}
+                            · signature required
+                          </small>
+                          {record.photo && (
+                            <AttachmentLink
+                              value={record.photo}
+                              name={record.photoName}
+                              label="Cash proof"
+                            />
+                          )}
+                        </span>
+                        <span className="cash-amount">
+                          <strong className="ledger-amount">{money(record.amount)}</strong>
+                          <Tag tone="warn">Tier-2</Tag>
+                        </span>
+                        <Button
+                          size="sm"
+                          onClick={() => openSignOff(record.id, name, record.amount)}
+                        >
+                          <PenLine />
+                          Sign off
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="empty-state compact">
+                  <ShieldCheck />
+                  <h3>No signatures waiting</h3>
+                  <p>
+                    Hand-ins of {money(settings.approvals.tier2Threshold)} or more appear here after
+                    the first count.
+                  </p>
+                </div>
+              )}
+            </Panel>
+          )}
+
           <div className="recon-strip">
             <div>
               <span>Waiting</span>
@@ -175,7 +316,7 @@ export function ApprovalsPage() {
                 <strong className={cashValue ? "warn" : undefined}>{money(cashValue)}</strong>{" "}
                 <small>
                   {cashQueue.length} hand-in{cashQueue.length === 1 ? "" : "s"} · {disputed.length}{" "}
-                  disputed
+                  disputed{tier2.count ? ` · ${tier2.count} need signature` : ""}
                 </small>
               </div>
             )}
@@ -329,13 +470,15 @@ export function ApprovalsPage() {
                       <div className="record-list">
                         {disputed.map((record) => {
                           const driver = drivers.find((item) => item.id === record.driverId);
+                          const name = driver?.name ?? record.driverId;
+                          const tier2Needed = needsTier2(settings.approvals, record.amount);
                           return (
                             <div className="cash-row disputed" key={record.id}>
                               <span className="cash-state disputed">
                                 <CircleAlert />
                               </span>
                               <span className="cash-copy">
-                                <strong>{driver?.name ?? record.driverId}</strong>{" "}
+                                <strong>{name}</strong>{" "}
                                 <small>
                                   {record.id} · {record.reference} · {formatDay(record.date)} ·{" "}
                                   {record.recordedBy}
@@ -343,6 +486,11 @@ export function ApprovalsPage() {
                                 {record.disputeNote && (
                                   <small className="cash-dispute">
                                     Disputed · {record.disputeNote}
+                                  </small>
+                                )}
+                                {tier2Needed && (
+                                  <small className="cash-tier-note">
+                                    <LockKeyhole /> Count first, then an owner or admin signs.
                                   </small>
                                 )}
                                 {record.photo && (
@@ -359,13 +507,11 @@ export function ApprovalsPage() {
                               </span>
                               <Button
                                 size="sm"
-                                aria-label={`Confirm disputed hand-in from ${driver?.name ?? record.driverId}`}
-                                onClick={() =>
-                                  confirmCash(record.id, driver?.name ?? record.driverId)
-                                }
+                                aria-label={`Confirm disputed hand-in from ${name}`}
+                                onClick={() => confirmCash(record.id, name, record.amount)}
                               >
                                 <Check />
-                                Confirm & settle
+                                {tier2Needed ? "Count cash" : "Confirm & settle"}
                               </Button>
                             </div>
                           );
@@ -377,23 +523,38 @@ export function ApprovalsPage() {
                   <div className="chunk-group">
                     <div className="chunk-head">
                       <h3>Awaiting confirmation</h3>
-                      <span className="group-count">{awaiting.length}</span>
+                      <span className="group-count">{awaitingVisible.length}</span>
                     </div>
-                    {awaiting.length ? (
+                    {awaitingVisible.length ? (
                       <div className="record-list">
-                        {awaiting.map((record) => {
+                        {awaitingVisible.map((record) => {
                           const driver = drivers.find((item) => item.id === record.driverId);
+                          const name = driver?.name ?? record.driverId;
+                          const tier2Needed = needsTier2(settings.approvals, record.amount);
+                          const held = awaitingTier2(record);
                           return (
                             <div className={`cash-row ${record.status}`} key={record.id}>
                               <span className={`cash-state ${record.status}`}>
                                 {record.status === "overdue" ? <CircleAlert /> : <Banknote />}
                               </span>
                               <span className="cash-copy">
-                                <strong>{driver?.name ?? record.driverId}</strong>{" "}
+                                <strong>{name}</strong>{" "}
                                 <small>
                                   {record.id} · {record.source} · {formatDay(record.date)} ·{" "}
                                   {record.recordedBy}
                                 </small>
+                                {held && (
+                                  <small className="cash-tier-note">
+                                    <LockKeyhole /> Counted by{" "}
+                                    {record.firstApprovedBy ?? "the team"} · waiting for an owner or
+                                    admin signature
+                                  </small>
+                                )}
+                                {!held && tier2Needed && (
+                                  <small className="cash-tier-note">
+                                    <LockKeyhole /> Tier-2 signature required after counting
+                                  </small>
+                                )}
                                 {record.photo && (
                                   <AttachmentLink
                                     value={record.photo}
@@ -410,35 +571,37 @@ export function ApprovalsPage() {
                                   <small>Awaiting</small>
                                 )}
                               </span>
-                              <div className="approval-actions">
-                                <Button
-                                  size="sm"
-                                  aria-label={`Confirm hand-in from ${driver?.name ?? record.driverId}`}
-                                  onClick={() =>
-                                    confirmCash(record.id, driver?.name ?? record.driverId)
-                                  }
-                                >
-                                  <Check />
-                                  Confirm
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  aria-label={`Dispute hand-in from ${driver?.name ?? record.driverId}`}
-                                  onClick={() => {
-                                    setFeedback(null);
-                                    setDeclining({
-                                      kind: "cash",
-                                      id: record.id,
-                                      name: driver?.name ?? record.driverId,
-                                    });
-                                    setReason("");
-                                  }}
-                                >
-                                  <X />
-                                  Dispute
-                                </Button>
-                              </div>
+                              {held ? (
+                                <Tag tone="warn">With owner/admin</Tag>
+                              ) : (
+                                <div className="approval-actions">
+                                  <Button
+                                    size="sm"
+                                    aria-label={`Confirm hand-in from ${name}`}
+                                    onClick={() => confirmCash(record.id, name, record.amount)}
+                                  >
+                                    <Check />
+                                    {tier2Needed ? "Count cash" : "Confirm"}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={`Dispute hand-in from ${name}`}
+                                    onClick={() => {
+                                      setFeedback(null);
+                                      setDeclining({
+                                        kind: "cash",
+                                        id: record.id,
+                                        name,
+                                      });
+                                      setReason("");
+                                    }}
+                                  >
+                                    <X />
+                                    Dispute
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -502,6 +665,67 @@ export function ApprovalsPage() {
             <Button variant="destructive" disabled={!reason.trim()} onClick={confirmDecline}>
               {declining?.kind === "leave" ? <X /> : <CircleAlert />}
               {declining?.kind === "leave" ? "Decline leave" : "Dispute hand-in"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={signing !== null}
+        onOpenChange={(value) => {
+          if (!value) {
+            setSigning(null);
+            setSignature("");
+            setSignError("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogTitle>Tier-2 signature</DialogTitle>
+          <DialogDescription>
+            {signing
+              ? `Sign off ${signing.name}'s ${money(signing.amount)} cash hand-in. The signed amount is banked immediately and written to the audit trail.`
+              : ""}
+          </DialogDescription>
+          <div className="tier-signature">
+            <span className="tier-signature-seal">
+              <ShieldCheck />
+            </span>
+            <div>
+              <strong>Corporate approval · Tier-2</strong>
+              <p>
+                Type your full name to sign. Owner and admin accounts carry this authority; manager
+                and accounting accounts cannot.
+              </p>
+            </div>
+          </div>
+          <Input
+            aria-label="Signature"
+            placeholder={profile.name}
+            value={signature}
+            maxLength={80}
+            onChange={(event) => {
+              setSignature(event.target.value);
+              setSignError("");
+            }}
+          />
+          <small className="muted-copy">
+            Must match the signed-in name: <strong>{profile.name}</strong>
+          </small>
+          {signError && <p className="form-error">{signError}</p>}
+          <div className="dialog-actions">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSigning(null);
+                setSignature("");
+                setSignError("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button disabled={!signature.trim()} onClick={submitSignOff}>
+              <PenLine />
+              Sign & bank
             </Button>
           </div>
         </DialogContent>

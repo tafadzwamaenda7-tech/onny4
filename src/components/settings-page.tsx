@@ -62,6 +62,8 @@ export function SettingsPage() {
   const [email, setEmail] = useState(settings.email);
   const [address, setAddress] = useState(settings.address);
   const [timezone, setTimezone] = useState(settings.timezone);
+  const [tier2Threshold, setTier2Threshold] = useState(String(settings.approvals.tier2Threshold));
+  const [signatureRequired, setSignatureRequired] = useState(settings.approvals.signatureRequired);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [resetOpen, setResetOpen] = useState(false);
@@ -73,6 +75,10 @@ export function SettingsPage() {
     email !== settings.email ||
     address !== settings.address ||
     timezone !== settings.timezone;
+
+  const policyDirty =
+    Number(tier2Threshold) !== settings.approvals.tier2Threshold ||
+    signatureRequired !== settings.approvals.signatureRequired;
 
   function saveDetails() {
     if (!registration.trim()) {
@@ -104,6 +110,27 @@ export function SettingsPage() {
     setError("");
     setNotice(
       `${alertRows.find((row) => row.key === key)?.title} alerts ${value ? "on" : "off"} for every owner, admin, and manager sign-in.`,
+    );
+  }
+
+  function saveApprovalPolicy() {
+    const threshold = Number(tier2Threshold);
+    if (!Number.isFinite(threshold) || threshold < 0) {
+      setError("Enter a threshold of 0 or more. Zero means every hand-in is signed.");
+      return;
+    }
+    const result = updateSettings({
+      approvals: { tier2Threshold: threshold, signatureRequired },
+    });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setError("");
+    setNotice(
+      signatureRequired
+        ? `Approval policy saved. Hand-ins of $${threshold} or more now need an owner or admin Tier-2 signature.`
+        : "Approval policy saved. Every hand-in can now bank on the first count.",
     );
   }
 
@@ -234,6 +261,66 @@ export function SettingsPage() {
                 compliance, cash, and tickets stay on their own pages.
               </p>
             </div>
+          </Panel>
+
+          <Panel
+            title="Approval policy"
+            subtitle="Corporate Tier-2: money above a threshold needs a signed second approval"
+            action={<ShieldCheck />}
+          >
+            <div className="settings-toggle-list">
+              <div className="settings-toggle-row">
+                <span>
+                  <strong>Tier-2 threshold · USD</strong>{" "}
+                  <small>
+                    Hand-ins at or above this amount wait for an owner or admin signature. Set 0 to
+                    require a signature on every hand-in.
+                  </small>
+                </span>
+                <Input
+                  className="policy-threshold"
+                  type="number"
+                  min={0}
+                  step="1"
+                  inputMode="decimal"
+                  aria-label="Tier-2 threshold in US dollars"
+                  value={tier2Threshold}
+                  disabled={!allowed}
+                  onChange={(event) => setTier2Threshold(event.target.value)}
+                />
+              </div>
+              <div className="settings-toggle-row">
+                <span>
+                  <strong>Require a signature</strong>{" "}
+                  <small>
+                    When off, the first counting decision banks the cash. Owner and admin accounts
+                    accept signatures; manager and accounting accounts cannot.
+                  </small>
+                </span>
+                <Switch
+                  aria-label="Require Tier-2 signature"
+                  checked={signatureRequired}
+                  disabled={!allowed}
+                  onCheckedChange={setSignatureRequired}
+                />
+              </div>
+            </div>
+            <div className="panel-note">
+              <ShieldCheck />
+              <p>
+                The signature must match the signed-in owner or admin name. Every count and
+                signature is written to the audit trail with the actor and proof line.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!allowed || !policyDirty}
+              onClick={saveApprovalPolicy}
+            >
+              <Save />
+              Save approval policy
+            </Button>
           </Panel>
 
           <Panel title="Workspace" subtitle="Accounts and permissions">

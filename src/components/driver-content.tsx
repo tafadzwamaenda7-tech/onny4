@@ -576,7 +576,8 @@ function Verification({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 export function DriversPage() {
-  const { drivers, vehicles, setDriverStatus, blacklist, employment } = useDriverState();
+  const { drivers, vehicles, setDriverStatus, blacklist, employment, activeRole } =
+    useDriverState();
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
   const online = drivers.filter((driver) => driver.status === "online").length;
@@ -730,12 +731,14 @@ export function DriversPage() {
         title="Do not recruit"
         subtitle="Recruitment blacklist checked before a new sub-account is created"
         action={
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/team">
-              Manage blacklist
-              <ChevronRight />
-            </Link>
-          </Button>
+          canOpenRoute(activeRole, "/team") ? (
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/team">
+                Manage blacklist
+                <ChevronRight />
+              </Link>
+            </Button>
+          ) : undefined
         }
       >
         <div className="watch-list">
@@ -1427,29 +1430,40 @@ export function ProfilePage() {
 
           <h3 className="subsection-title">Drivers linked to this account</h3>
           <div className="linked-drivers">
-            {drivers.map((driver) => (
-              <Link
-                to="/drivers/$driverId"
-                params={{ driverId: driver.id }}
-                className="linked-driver"
-                key={driver.id}
-              >
-                <span className="avatar">
-                  {driver.photo ? (
-                    <img src={driver.photo} alt={`${driver.name} photo`} />
-                  ) : (
-                    initialsOf(driver.name)
-                  )}
-                </span>
-                <span>
-                  <strong>{driver.name}</strong>{" "}
-                  <small>
-                    {driver.id} · {statusLabel[driver.status]}
-                  </small>
-                </span>
-                <ChevronRight />
-              </Link>
-            ))}
+            {drivers.map((driver) => {
+              const body = (
+                <>
+                  <span className="avatar">
+                    {driver.photo ? (
+                      <img src={driver.photo} alt={`${driver.name} photo`} />
+                    ) : (
+                      initialsOf(driver.name)
+                    )}
+                  </span>
+                  <span>
+                    <strong>{driver.name}</strong>{" "}
+                    <small>
+                      {driver.id} · {statusLabel[driver.status]}
+                    </small>
+                  </span>
+                </>
+              );
+              return canOpenRoute(activeRole, "/drivers") ? (
+                <Link
+                  to="/drivers/$driverId"
+                  params={{ driverId: driver.id }}
+                  className="linked-driver"
+                  key={driver.id}
+                >
+                  {body}
+                  <ChevronRight />
+                </Link>
+              ) : (
+                <div className="linked-driver" key={driver.id}>
+                  {body}
+                </div>
+              );
+            })}
           </div>
 
           <div className="verification-summary">

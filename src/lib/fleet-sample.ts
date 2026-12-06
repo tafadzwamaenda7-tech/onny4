@@ -933,6 +933,14 @@ export type CashRecord = {
   confirmedBy?: string;
   confirmedOn?: string;
   disputeNote?: string;
+  /** Set when the policy requires a second, signed approval for this amount. */
+  tier2Required?: boolean;
+  firstApprovedBy?: string;
+  firstApprovedOn?: string;
+  secondApprovedBy?: string;
+  secondApprovedOn?: string;
+  /** Typed signature captured with the Tier-2 decision. */
+  signature?: string;
 };
 
 export const sampleCash: CashRecord[] = [
@@ -945,6 +953,9 @@ export const sampleCash: CashRecord[] = [
     status: "pending",
     reference: "Cash fares · 13 Nov",
     recordedBy: "Driver · 06:10",
+    tier2Required: true,
+    firstApprovedBy: "Nyasha Dube",
+    firstApprovedOn: "2026-11-13",
   },
   {
     id: "CASH-87",
@@ -1246,6 +1257,15 @@ export const sampleStaff: StaffMember[] = [
     status: "active",
     lastActive: "Today, 06:05",
     scopes: roleScopes.mechanic,
+  },
+  {
+    id: "STF-07",
+    name: "Kudzai Moyo",
+    phone: "+263 77 902 3346",
+    role: "admin",
+    status: "active",
+    lastActive: "Today, 08:05",
+    scopes: roleScopes.admin,
   },
 ];
 

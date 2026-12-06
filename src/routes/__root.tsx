@@ -15,6 +15,11 @@ import appCss from "../styles.css?url";
 import designSystemCss from "../design-system.css?url";
 import { DriverStateProvider } from "@/components/driver-state";
 import { Button } from "@/components/ui/button";
+import { installStaleChunkRecovery } from "@/lib/stale-chunk-recovery";
+
+// A tab left open across a deploy or dev-server restart points at chunk files
+// that no longer exist; its links would silently do nothing without this.
+installStaleChunkRecovery();
 
 function AppState({
   eyebrow,
@@ -51,18 +56,19 @@ function AppState({
 }
 
 function NotFoundComponent() {
+  const router = useRouter();
   return (
     <AppState
       eyebrow="Route unavailable · 404"
       title="Page not found"
-      description="That address is not part of this fleet console. Head to the overview or open dispatch."
+      description="That address is not part of this fleet console. Open your inbox to pick up where you left off."
       icon={<MapPin />}
     >
       <Button asChild>
-        <Link to="/">Go to overview</Link>
+        <Link to="/chat">Open inbox</Link>
       </Button>
-      <Button variant="outline" asChild>
-        <Link to="/dispatch">Open dispatch</Link>
+      <Button variant="outline" onClick={() => router.history.back()}>
+        Go back
       </Button>
     </AppState>
   );
@@ -76,7 +82,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <AppState
       eyebrow="Load state · Recoverable"
       title="This page didn't load"
-      description="The console hit a temporary problem. Try again, or return to the overview and pick a different workspace."
+      description="The console hit a temporary problem. Try again, or open your inbox to pick a different workspace."
       icon={<TriangleAlert />}
     >
       <Button
@@ -89,7 +95,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         Try again
       </Button>
       <Button variant="outline" asChild>
-        <Link to="/">Go to overview</Link>
+        <Link to="/chat">Open inbox</Link>
       </Button>
     </AppState>
   );

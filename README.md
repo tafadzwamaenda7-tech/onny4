@@ -51,3 +51,4 @@ src/components/    Shell, driver state provider, workspaces, shared ops UI
 src/lib/           Domain logic and seeded data (ledger, reports, permissions, …)
 src/test/          Vitest suites
 ```
+# onny4

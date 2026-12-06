@@ -1,6 +1,13 @@
 import type { AccountRole } from "@/lib/fleet-sample";
 import { can } from "@/lib/permissions";
 
+export type TeamEntry = "/team" | "/drivers";
+
+/** Team access is owner/admin only; operations roles manage people from Drivers. */
+export function teamEntry(role: AccountRole): TeamEntry {
+  return can(role, "team.manage") ? "/team" : "/drivers";
+}
+
 export type DispatchEntry = { to: "/dispatch" | "/support/tickets"; label: string } | null;
 
 /** Give every role a working next step from the shared roster screen. */

@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  Banknote,
   Building2,
   Check,
   ChevronRight,
   CircleAlert,
   KeyRound,
+  LockKeyhole,
   Plus,
   Receipt,
   ShieldCheck,
   Trash2,
+  TriangleAlert,
+  UsersRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +22,7 @@ import { DriverShell } from "@/components/driver-shell";
 import { useDriverState } from "@/components/driver-state";
 import { EvidencePicker, AttachmentLink } from "@/components/evidence-picker";
 import { Choice, ConfirmDialog, Field, Notice, OpsHeading, Panel, Tag } from "@/components/ops-ui";
+import { awaitingTier2, needsTier2, tier2Summary } from "@/lib/approvals";
 import {
   cashTotals,
   companyAccount,
@@ -282,6 +287,9 @@ export function MoneyPage() {
     expenses,
     hires,
     settlements,
+    arrests,
+    incidents,
+    settings,
     markCashBanked,
     bankAllCash,
     deleteExpense,
@@ -289,8 +297,10 @@ export function MoneyPage() {
   } = useDriverState();
   const canRecordCash = can(activeRole, "cash.record");
   const canBank = can(activeRole, "cash.bank");
+  const canSignOff = can(activeRole, "cash.signoff");
   const canExpense = can(activeRole, "expenses.manage");
   const canDispatch = can(activeRole, "dispatch.manage");
+  const canOversee = canSignOff;
   const [cashOpen, setCashOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [expensePending, setExpensePending] = useState<{
@@ -301,6 +311,7 @@ export function MoneyPage() {
   const [notice, setNotice] = useState("");
 
   const cash = cashTotals(cashRecords);
+  const tier2 = tier2Summary(cashRecords);
   const spend = expensesTotal(expenses);
   const bookingValue = hiresIncome(hires);
   const fares = tripSummary(sampleTrips);
@@ -308,6 +319,23 @@ export function MoneyPage() {
   const unbanked = cashRecords.filter(
     (record) => record.status === "pending" || record.status === "overdue",
   );
+  const pendingTickets = arrests.filter((record) => record.approval === "pending").length;
+  const openIncidents = incidents.filter((incident) => incident.status !== "resolved").length;
+  const disputedCash = cashRecords.filter((record) => record.status === "disputed").length;
+  const openIssues = pendingTickets + openIncidents + disputedCash;
+  const driverCash = drivers
+    .map((driver) => {
+      const records = cashRecords.filter((record) => record.driverId === driver.id);
+      const outstanding = records
+        .filter((record) => record.status !== "banked")
+        .reduce((total, record) => total + record.amount, 0);
+      const banked = records
+        .filter((record) => record.status === "banked")
+        .reduce((total, record) => total + record.amount, 0);
+      const signatures = records.filter(awaitingTier2).length;
+      return { driver, records, outstanding, banked, signatures };
+    })
+    .sort((a, b) => b.outstanding - a.outstanding || a.driver.name.localeCompare(b.driver.name));
 
   const sortedCash = [...cashRecords].sort((a, b) => b.date.localeCompare(a.date));
   const cashMonths: Array<{
@@ -396,6 +424,103 @@ export function MoneyPage() {
         </Notice>
       )}
 
+      {canOversee && (
+        <Panel
+          title="Business oversight"
+          subtitle="Every driver's cash position and every open issue in one owner/admin view"
+          action={
+            <Tag tone={openIssues || tier2.count ? "warn" : "success"}>
+              {openIssues + tier2.count ? `${openIssues + tier2.count} to review` : "All clear"}
+            </Tag>
+          }
+        >
+          <div className="recon-strip">
+            <div>
+              <span>Cash with drivers</span>
+              <strong className={cash.outstanding ? "warn" : undefined}>
+                {money(cash.outstanding)}
+              </strong>{" "}
+              <small>{unbanked.length} hand-in records</small>
+            </div>
+            <div>
+              <span>Tier-2 signatures</span>
+              <strong className={tier2.count ? "warn" : undefined}>{tier2.count}</strong>{" "}
+              <small>{money(tier2.total)} held for signature</small>
+            </div>
+            <div>
+              <span>Open issues</span>
+              <strong className={openIssues ? "warn" : undefined}>{openIssues}</strong>{" "}
+              <small>
+                {pendingTickets} tickets · {openIncidents} incidents · {disputedCash} disputed
+              </small>
+            </div>
+          </div>
+
+          <div className="driver-cash-list">
+            {driverCash.map(({ driver, records, outstanding, banked, signatures }) => (
+              <div className="driver-cash-row" key={driver.id}>
+                <span className="avatar">
+                  {driver.name
+                    .split(" ")
+                    .slice(0, 2)
+                    .map((part) => part[0])
+                    .join("")}
+                </span>
+                <span className="oversight-copy">
+                  <strong>{driver.name}</strong>{" "}
+                  <small>
+                    {driver.id} · {driver.vehicle} · {driver.status}
+                  </small>
+                </span>
+                <span className="oversight-amount">
+                  <strong className={outstanding ? "warn" : undefined}>{money(outstanding)}</strong>
+                  <small>outstanding</small>
+                </span>
+                <span className="oversight-amount">
+                  <strong className="in">{money(banked)}</strong>
+                  <small>banked · {records.length} records</small>
+                </span>
+                {signatures ? (
+                  <Tag tone="warn">{signatures} to sign</Tag>
+                ) : outstanding ? (
+                  <Tag tone="info">In hand</Tag>
+                ) : (
+                  <Tag tone="success">Clear</Tag>
+                )}
+              </div>
+            ))}
+            {!driverCash.length && (
+              <div className="empty-state compact">
+                <UsersRound />
+                <h3>No cash records yet</h3>
+                <p>Driver hand-ins will appear here as they are recorded.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="oversight-links">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/approvals">
+                <Banknote />
+                Cash & ticket approvals
+              </Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/shifts">
+                <TriangleAlert />
+                Incidents & safety
+              </Link>
+            </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/team">
+                <ShieldCheck />
+                Roles & audit
+              </Link>
+            </Button>
+          </div>
+        </Panel>
+      )}
+
       <div className="money-hero">
         <div className="money-hero-main">
           <span className="money-bank">
@@ -452,8 +577,10 @@ export function MoneyPage() {
                   const result = bankAllCash();
                   setNotice(
                     result.count
-                      ? `${money(result.total)} from ${result.count} record${result.count === 1 ? "" : "s"} banked to the company account.`
-                      : "No cash is waiting to be banked.",
+                      ? `${money(result.total)} from ${result.count} record${result.count === 1 ? "" : "s"} banked to the company account.${result.held ? ` ${result.held} hand-in${result.held === 1 ? "" : "s"} held for a Tier-2 signature.` : ""}`
+                      : result.held
+                        ? `${result.held} hand-in${result.held === 1 ? "" : "s"} need an owner or admin Tier-2 signature before banking.`
+                        : "No cash is waiting to be banked.",
                   );
                 }}
               >
@@ -528,6 +655,12 @@ export function MoneyPage() {
                             {formatDate(record.confirmedOn ?? record.date)}
                           </small>
                         )}
+                        {record.secondApprovedBy && (
+                          <small className="cash-tier-note">
+                            <LockKeyhole /> Tier-2 signed by {record.secondApprovedBy} ·{" "}
+                            {formatDate(record.secondApprovedOn ?? record.date)}
+                          </small>
+                        )}
                         {record.photo && (
                           <AttachmentLink
                             value={record.photo}
@@ -540,8 +673,14 @@ export function MoneyPage() {
                         <strong className="ledger-amount">{money(record.amount)}</strong>
                         {record.status === "banked" ? (
                           <small>Banked</small>
+                        ) : awaitingTier2(record) ? (
+                          <Tag tone="warn">Tier-2</Tag>
                         ) : record.status === "pending" ? (
-                          <small>Awaiting banking</small>
+                          <small>
+                            {needsTier2(settings.approvals, record.amount)
+                              ? "Count, then sign"
+                              : "Awaiting banking"}
+                          </small>
                         ) : (
                           <Tag tone="danger">{record.status}</Tag>
                         )}
@@ -550,18 +689,39 @@ export function MoneyPage() {
                         <span className="cash-done">
                           <Check /> {record.confirmedBy ?? "accounting"}
                         </span>
+                      ) : awaitingTier2(record) ? (
+                        canSignOff ? (
+                          <Button size="sm" variant="outline" asChild>
+                            <Link to="/approvals">
+                              <LockKeyhole />
+                              Sign off
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Tag tone="warn">Owner/admin signature</Tag>
+                        )
                       ) : canBank ? (
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => {
-                            markCashBanked(record.id);
+                            const result = markCashBanked(record.id);
+                            if (!result.ok) {
+                              setNotice(result.error);
+                              return;
+                            }
                             setNotice(
-                              `${money(record.amount)} from ${driver?.name ?? record.driverId} banked to the company account.`,
+                              result.held
+                                ? `${money(record.amount)} from ${driver?.name ?? record.driverId} counted. It is held for an owner or admin Tier-2 signature.`
+                                : `${money(record.amount)} from ${driver?.name ?? record.driverId} banked to the company account.`,
                             );
                           }}
                         >
-                          {record.status === "disputed" ? "Confirm & bank" : "Mark banked"}
+                          {needsTier2(settings.approvals, record.amount)
+                            ? "Count cash"
+                            : record.status === "disputed"
+                              ? "Confirm & bank"
+                              : "Mark banked"}
                         </Button>
                       ) : (
                         <Tag tone="warn">With accounting</Tag>
