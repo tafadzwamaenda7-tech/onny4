@@ -64,6 +64,7 @@ import {
   type Fault,
 } from "@/lib/fleet-sample";
 import { sampleTrips, tripSummary, type SampleTrip } from "@/lib/driver-sample";
+import { estimateTrip, pointForPlace } from "@/lib/road-route";
 import { noDriverRecoveryRoute } from "@/lib/workflow-links";
 
 const SUPPORT_CONTACT = "ACC-3100";
@@ -560,6 +561,7 @@ export function DriverHomePage() {
     startAssignment,
     completeAssignment,
     setDriverStatus,
+    tripProgress,
   } = useDriverAccount();
   const [notice, setNotice] = useState("");
   const [noticeOk, setNoticeOk] = useState(true);
@@ -600,6 +602,14 @@ export function DriverHomePage() {
   const online = driver.status === "online";
   const invited = driver.status === "invited";
   const parked = vehicle?.status === "workshop";
+  // The driver sees their own trip ETA without exposing the fleet-wide map.
+  const tripEta = (() => {
+    if (!assignment || assignment.status !== "active") return null;
+    const from = pointForPlace(location?.area);
+    const to = pointForPlace(assignment.destination);
+    if (!from || !to) return null;
+    return estimateTrip(from, to, tripProgress[assignment.id] ?? 0.24);
+  })();
   const nextAction =
     assignment?.status === "assigned"
       ? cleared
@@ -849,6 +859,12 @@ export function DriverHomePage() {
                     <CarFront />
                     {vehicle?.plate ?? assignment.vehicleId}
                   </span>
+                  {tripEta && (
+                    <span>
+                      <Clock3 />
+                      ETA {tripEta.etaMinutes} min · {tripEta.kmLeft.toFixed(1)} km left
+                    </span>
+                  )}
                   {assignment.note && (
                     <span>
                       <ClipboardCheck />

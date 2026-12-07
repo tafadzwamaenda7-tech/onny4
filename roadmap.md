@@ -57,3 +57,14 @@
 - [x] Keep tracker recharge and renewal dates timezone-safe and forward-only so a recharge always extends the expiry.
 - [x] Re-run type check, unit tests, lint, and the production build after the verification fixes.
 
+# Live map & heatmaps
+
+- [x] Persist live trip progress in the demo snapshot so the car keeps its position between pages and reloads.
+- [x] Advance active trips on a shared provider tick instead of a per-screen timer, and clear progress when a trip completes.
+- [x] Add a Demand heat layer to the fleet map with weighted surge blobs, a legend, and a hotspot summary.
+- [x] Show the destination and live ETA in fleet pins, dispatch location rows, vehicle files, and the driver's own current-work card.
+- [x] Add a straight-line ETA fallback on the tracking screen so an ETA still appears when road routing is blocked.
+- [x] Render a schematic street grid with an offline badge when map tiles fail so pins, routes, and heat still display.
+- [x] Add unit tests for demand heat and trip estimates, then re-run type check, tests, lint, and the build.
+
+

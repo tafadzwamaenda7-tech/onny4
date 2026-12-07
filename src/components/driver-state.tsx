@@ -408,6 +408,7 @@ type PersistedDemo = {
   hires: Hire[];
   cashRecords: CashRecord[];
   assignments: Assignment[];
+  tripProgress: Record<string, number>;
   checks: PreTripCheck[];
   staff: StaffMember[];
   activeRole: AccountRole;
@@ -471,6 +472,7 @@ type FleetState = {
   expenses: Expense[];
   cashRecords: CashRecord[];
   assignments: Assignment[];
+  tripProgress: Record<string, number>;
   checks: PreTripCheck[];
   staff: StaffMember[];
   audit: AuditEntry[];
@@ -632,6 +634,17 @@ function isoAfter(iso: string, days: number) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+// Give each live assignment a different starting point so the map does not
+// stack every moving vehicle on the same spot.
+function seedTripProgress(assignments: readonly Assignment[]) {
+  const starts = [0.24, 0.41, 0.58, 0.12, 0.7, 0.33];
+  return Object.fromEntries(
+    assignments
+      .filter((assignment) => assignment.status === "active")
+      .map((assignment, index) => [assignment.id, starts[index % starts.length] ?? 0.24]),
+  ) as Record<string, number>;
+}
+
 export function DriverStateProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<OwnerProfile>({
     name: ownerAccount.name,
@@ -664,6 +677,9 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
   const [hires, setHires] = useState<Hire[]>(sampleHires);
   const [cashRecords, setCashRecords] = useState<CashRecord[]>(sampleCash);
   const [assignments, setAssignments] = useState<Assignment[]>(sampleAssignments);
+  const [tripProgress, setTripProgress] = useState<Record<string, number>>(
+    seedTripProgress(sampleAssignments),
+  );
   const [checks, setChecks] = useState<PreTripCheck[]>(sampleChecks);
   const [staff, setStaff] = useState<StaffMember[]>(sampleStaff);
   const [activeRole, setActiveRole] = useState<AccountRole>("owner");
@@ -721,6 +737,9 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
       if (stored.hires !== undefined) setHires(stored.hires);
       if (stored.cashRecords !== undefined) setCashRecords(stored.cashRecords);
       if (stored.assignments !== undefined) setAssignments(stored.assignments);
+      setTripProgress(
+        stored.tripProgress ?? seedTripProgress(stored.assignments ?? sampleAssignments),
+      );
       if (stored.checks !== undefined) setChecks(stored.checks);
       if (stored.staff !== undefined) setStaff(stored.staff);
       if (stored.activeRole !== undefined) setActiveRole(stored.activeRole);
@@ -789,6 +808,7 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
       hires,
       cashRecords,
       assignments,
+      tripProgress,
       checks,
       staff,
       activeRole,
@@ -837,6 +857,7 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     hires,
     cashRecords,
     assignments,
+    tripProgress,
     checks,
     staff,
     activeRole,
@@ -856,6 +877,26 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     earningsGoals,
     continuousRides,
   ]);
+
+  // Advance every live trip on a slow tick so the map keeps moving even when
+  // the tracking screen is closed. Progress is persisted with the snapshot.
+  useEffect(() => {
+    if (!hydrated) return;
+    const activeIds = new Set(
+      assignments.filter((assignment) => assignment.status === "active").map((item) => item.id),
+    );
+    if (activeIds.size === 0) return;
+    const timer = window.setInterval(() => {
+      setTripProgress((current) => {
+        const next: Record<string, number> = {};
+        for (const id of activeIds) {
+          next[id] = Math.min(0.97, (current[id] ?? 0.05) + 0.01);
+        }
+        return next;
+      });
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [hydrated, assignments]);
 
   function saveProfile(value: OwnerProfile) {
     if (!can(activeRole, "settings.manage")) return;
@@ -3974,6 +4015,7 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
         item.id === id ? { ...item, status: "active", startedAt: "Just now" } : item,
       ),
     );
+    setTripProgress((current) => ({ ...current, [id]: 0.03 }));
     setVehicles((items) =>
       items.map((item) =>
         item.id === assignment.vehicleId
@@ -4005,6 +4047,12 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     setAssignments((items) =>
       items.map((item) => (item.id === id ? { ...item, status: "completed" } : item)),
     );
+    setTripProgress((current) => {
+      if (current[id] === undefined) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     if (!assignment) return;
     if (assignment.hireId) {
       setHires((items) =>
@@ -4200,6 +4248,7 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
     setHires(sampleHires);
     setCashRecords(sampleCash);
     setAssignments(sampleAssignments);
+    setTripProgress(seedTripProgress(sampleAssignments));
     setChecks(sampleChecks);
     setStaff(sampleStaff);
     setActiveRole("owner");
@@ -4533,6 +4582,7 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
         expenses,
         cashRecords,
         assignments,
+        tripProgress,
         checks,
         staff,
         audit,

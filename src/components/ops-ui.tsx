@@ -1,13 +1,15 @@
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MapPin, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useDriverState } from "@/components/driver-state";
 import { TileMap } from "@/components/tile-map";
 import { type TrackDestination } from "@/lib/driver-sample";
+import { demandHeatSpots } from "@/lib/heatmap";
 import { reportsAlongRoute, roadReportLabels } from "@/lib/road-assistant";
 import { DEMO_AS_OF_LABEL } from "@/lib/fleet-sample";
 import {
+  estimateTrip,
   HARARE_CBD,
   pointForPlace,
   routeBounds,
@@ -410,7 +412,9 @@ export function TrackMap({
 }
 
 export function FleetMap({ compact = false }: { compact?: boolean }) {
-  const { vehicles, locations } = useDriverState();
+  const { vehicles, locations, assignments, tripProgress, surgeZones, rides } = useDriverState();
+  const [layer, setLayer] = useState<"live" | "heat">("live");
+  const heat = demandHeatSpots(surgeZones, rides);
   const areaCounts = new Map<string, number>();
   const pinned = locations.flatMap((location) => {
     const vehicle = vehicles.find((item) => item.id === location.vehicleId);
@@ -424,60 +428,183 @@ export function FleetMap({ compact = false }: { compact?: boolean }) {
       lat: base.lat + Math.sin(angle) * 0.0022 * seen,
       lng: base.lng + Math.cos(angle) * 0.0022 * seen,
     };
-    return [{ location, vehicle, point }];
+    const assignment = assignments.find(
+      (item) => item.vehicleId === vehicle.id && item.status === "active",
+    );
+    const target = assignment ? pointForPlace(assignment.destination) : undefined;
+    const progress = assignment
+      ? Math.min(0.97, Math.max(0, tripProgress[assignment.id] ?? 0.24))
+      : 0;
+    const position = target ? (routePosition([point, target], progress) ?? point) : point;
+    const eta = target && assignment ? estimateTrip(point, target, progress).etaMinutes : null;
+    return [
+      {
+        location,
+        vehicle,
+        point,
+        position,
+        target,
+        progress,
+        eta,
+        destination: assignment?.destination,
+        assignmentId: assignment?.id,
+      },
+    ];
   });
+  // Include hotspots in the frame so the whole demand picture stays visible.
+  const framePoints =
+    layer === "heat" && heat.length > 0
+      ? [...pinned.map((item) => item.point), ...heat.map((spot) => spot.point)]
+      : pinned.map((item) => item.point);
   const bounds =
-    pinned.length > 1
-      ? routeBounds(pinned.map((item) => item.point))
+    framePoints.length > 1
+      ? routeBounds(framePoints)
       : routeBounds([
-          pinned[0]?.point ?? HARARE_CBD,
+          framePoints[0] ?? HARARE_CBD,
           {
-            lat: (pinned[0]?.point ?? HARARE_CBD).lat + 0.01,
-            lng: (pinned[0]?.point ?? HARARE_CBD).lng + 0.01,
+            lat: (framePoints[0] ?? HARARE_CBD).lat + 0.01,
+            lng: (framePoints[0] ?? HARARE_CBD).lng + 0.01,
           },
         ]);
+  const samplePickups = heat.reduce((total, spot) => total + spot.rides, 0);
 
   return (
-    <div className={`fleet-map ${compact ? "compact" : ""}`}>
+    <div className={`fleet-map ${compact ? "compact" : ""} ${layer === "heat" ? "heat-on" : ""}`}>
+      <div className="fleet-map-toggle" role="group" aria-label="Map layer">
+        <button type="button" aria-pressed={layer === "live"} onClick={() => setLayer("live")}>
+          Live positions
+        </button>
+        <button
+          type="button"
+          aria-pressed={layer === "heat"}
+          onClick={() => setLayer("heat")}
+          title="Pickup demand by surge zone"
+        >
+          Demand heat
+        </button>
+      </div>
       <TileMap
         bounds={bounds}
         className="fleet-tile-map"
-        ariaLabel="Map of fleet vehicles in Harare"
-      >
-        {(project) =>
-          pinned.map(({ location, vehicle, point }) => {
-            const position = project(point);
-            return (
-              <span
-                key={location.vehicleId}
-                className={`fleet-pin ${vehicle.status === "workshop" ? "workshop" : vehicle.tracker.active ? "live" : "offline"}`}
-                style={{ left: position.x, top: position.y }}
-              >
-                <span className="fleet-pin-dot" />
-                <span className="fleet-pin-label">
-                  <strong>{vehicle.plate}</strong> <small>{location.area}</small>
-                </span>
-              </span>
-            );
-          })
+        ariaLabel={
+          layer === "heat"
+            ? "Heat map of rider demand around Harare"
+            : "Map of fleet vehicles in Harare"
         }
+      >
+        {(project) => {
+          const routes = pinned.flatMap((item) =>
+            item.target && item.assignmentId
+              ? [{ ...item, start: project(item.point), end: project(item.target) }]
+              : [],
+          );
+          return (
+            <>
+              {layer === "heat" && (
+                <div className="heat-layer" aria-hidden="true">
+                  {heat.map((spot) => {
+                    const position = project(spot.point);
+                    const diameter = 58 + spot.weight * 120;
+                    return (
+                      <span
+                        key={spot.id}
+                        className={`heat-blob ${spot.demand}`}
+                        style={{
+                          left: position.x - diameter / 2,
+                          top: position.y - diameter / 2,
+                          width: diameter,
+                          height: diameter,
+                          opacity: 0.3 + spot.weight * 0.45,
+                        }}
+                      >
+                        <b>{spot.name}</b>
+                        <small>x{spot.multiplier.toFixed(2)}</small>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {layer === "live" && routes.length > 0 && (
+                <svg className="map-overlay" aria-hidden="true">
+                  {routes.map((item) => (
+                    <line
+                      key={item.assignmentId}
+                      className="fleet-route-line"
+                      x1={item.start.x}
+                      y1={item.start.y}
+                      x2={item.end.x}
+                      y2={item.end.y}
+                    />
+                  ))}
+                </svg>
+              )}
+              {pinned.map(({ location, vehicle, position, eta, destination, assignmentId }) => {
+                const screen = project(position);
+                return (
+                  <span
+                    key={location.vehicleId}
+                    className={`fleet-pin ${vehicle.status === "workshop" ? "workshop" : vehicle.tracker.active ? "live" : "offline"} ${assignmentId ? "moving" : ""}`}
+                    style={{ left: screen.x, top: screen.y }}
+                  >
+                    <span className="fleet-pin-dot" />
+                    <span className="fleet-pin-label">
+                      <strong>{vehicle.plate}</strong>{" "}
+                      <small>
+                        {destination && eta !== null
+                          ? `${destination} · ETA ${eta} min`
+                          : location.area}
+                      </small>
+                    </span>
+                  </span>
+                );
+              })}
+            </>
+          );
+        }}
       </TileMap>
       <div className="map-caption">
         <span className="status-dot" />
-        Vehicle positions <span>·</span> {vehicles.length} vehicles
-        <span>·</span> {vehicles.filter((item) => item.tracker.active).length} trackers live
+        {layer === "heat" ? (
+          <>
+            Pickup demand <span>·</span> {heat.length} hot zones <span>·</span> {samplePickups}{" "}
+            sample rides
+          </>
+        ) : (
+          <>
+            Vehicle positions <span>·</span> {vehicles.length} vehicles <span>·</span>{" "}
+            {vehicles.filter((item) => item.tracker.active).length} trackers live
+          </>
+        )}
       </div>
-      <div className="map-legend">
-        <span>
-          <MapPin /> Moving
-        </span>
-        <span>
-          <span className="legend-dot idle" /> Parked
-        </span>
-        <span>
-          <span className="legend-dot shop" /> Workshop
-        </span>
-      </div>
+      {layer === "heat" ? (
+        <div className="map-legend heat-legend">
+          <span>
+            <span className="heat-swatch low" /> Steady
+          </span>
+          <span>
+            <span className="heat-swatch mid" /> Busy
+          </span>
+          <span>
+            <span className="heat-swatch high" /> Peak surge
+          </span>
+          <span className="heat-top">
+            Top: {heat[0] ? `${heat[0].name} x${heat[0].multiplier.toFixed(2)}` : "No zones"}
+          </span>
+        </div>
+      ) : (
+        <div className="map-legend">
+          <span>
+            <MapPin /> Moving
+          </span>
+          <span>
+            <span className="legend-dot idle" /> Parked
+          </span>
+          <span>
+            <span className="legend-dot shop" /> Workshop
+          </span>
+          <span className="heat-top">ETA from your saved trip progress</span>
+        </div>
+      )}
     </div>
   );
 }

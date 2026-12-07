@@ -125,6 +125,44 @@ export async function fetchRoadRoute(
   return routes[0]!;
 }
 
+/** Great-circle distance in km between two coordinates. */
+export function distanceKm(a: LonLat, b: LonLat) {
+  const radius = 6371;
+  const toRad = (value: number) => (value * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * radius * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export type TripEstimate = {
+  distanceKm: number;
+  minutes: number;
+  kmLeft: number;
+  etaMinutes: number;
+};
+
+// Roads rarely run straight between Harare suburbs, and the fleet averages
+// city speed rather than open-road speed. These constants make the map ETA
+// deterministic and available even when the routing service is offline.
+const ROAD_DISTANCE_FACTOR = 1.32;
+const AVERAGE_CITY_KMH = 28;
+
+export function estimateTrip(origin: LonLat, destination: LonLat, progress: number): TripEstimate {
+  const straight = distanceKm(origin, destination);
+  const distance = Math.max(0.3, straight * ROAD_DISTANCE_FACTOR);
+  const minutes = Math.max(1, Math.round((distance / AVERAGE_CITY_KMH) * 60));
+  const remaining = 1 - Math.min(1, Math.max(0, progress));
+  return {
+    distanceKm: distance,
+    minutes,
+    kmLeft: Math.max(0, distance * remaining),
+    etaMinutes: Math.max(0, Math.ceil(minutes * remaining)),
+  };
+}
+
 export function routeBounds(points: LonLat[]): [LonLat, LonLat] {
   const lats = points.map((point) => point.lat);
   const lngs = points.map((point) => point.lng);

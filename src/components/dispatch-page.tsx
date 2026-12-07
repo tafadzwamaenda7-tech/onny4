@@ -39,6 +39,7 @@ import {
   vehicleForDriver,
   vehicleReadyForDuty,
 } from "@/lib/fleet-sample";
+import { estimateTrip, pointForPlace } from "@/lib/road-route";
 import { teamEntry } from "@/lib/workflow-links";
 
 const statusOrder = { active: 0, assigned: 1, completed: 2 } as const;
@@ -471,6 +472,7 @@ export function DispatchPage() {
     completeAssignment,
     startAssignment,
     cancelAssignment,
+    tripProgress,
     activeRole,
   } = useDriverState();
   const teamTarget = teamEntry(activeRole);
@@ -1055,6 +1057,15 @@ export function DispatchPage() {
             {locations.map((location) => {
               const vehicle = vehicles.find((item) => item.id === location.vehicleId);
               if (!vehicle) return null;
+              const trip = assignments.find(
+                (item) => item.vehicleId === vehicle.id && item.status === "active",
+              );
+              const tripFrom = pointForPlace(location.area);
+              const tripTo = trip ? pointForPlace(trip.destination) : undefined;
+              const eta =
+                trip && tripFrom && tripTo
+                  ? estimateTrip(tripFrom, tripTo, tripProgress[trip.id] ?? 0.24).etaMinutes
+                  : null;
               return (
                 <Link
                   className="location-row"
@@ -1068,6 +1079,7 @@ export function DispatchPage() {
                     <strong>{location.area}</strong>{" "}
                     <small>
                       {location.updated} · {location.speed}
+                      {eta !== null && trip ? ` · ETA ${eta} min · ${trip.destination}` : ""}
                     </small>
                   </span>{" "}
                   <Tag

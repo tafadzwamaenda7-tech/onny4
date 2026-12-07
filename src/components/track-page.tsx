@@ -17,7 +17,7 @@ import { Notice, Tag, TrackMap } from "@/components/ops-ui";
 import { initialsOf } from "@/lib/chat-sample";
 import { destinations, findLongHaulDestination } from "@/lib/driver-sample";
 import { can } from "@/lib/permissions";
-import { fetchRoadRoute, pointForPlace, type RoadRoute } from "@/lib/road-route";
+import { fetchRoadRoute, estimateTrip, pointForPlace, type RoadRoute } from "@/lib/road-route";
 import { trackingHome, type TrackingHome } from "@/lib/workflow-links";
 
 const trackingHomeLabel: Record<TrackingHome, string> = {
@@ -37,7 +37,7 @@ function plateSlug(value: string) {
 }
 
 export function TrackPage({ vehicleId }: { vehicleId: string }) {
-  const { vehicles, drivers, locations, assignments, startAssignment, activeRole } =
+  const { vehicles, drivers, locations, assignments, startAssignment, activeRole, tripProgress } =
     useDriverState();
   const home = trackingHome(activeRole);
   const homeLabel = trackingHomeLabel[home];
@@ -49,7 +49,6 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
     vehicles.find((item) => item.id === vehicleId) ??
     vehicles.find((item) => plateSlug(item.plate) === plateSlug(vehicleId));
   const resolvedId = vehicle?.id ?? vehicleId;
-  const [progress, setProgress] = useState(0.24);
   const [startError, setStartError] = useState("");
   const [roadRoute, setRoadRoute] = useState<RoadRoute | null>(null);
   const [routeError, setRouteError] = useState("");
@@ -60,6 +59,10 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
   const activeAssignment = assignments.find(
     (item) => item.vehicleId === resolvedId && item.status === "active",
   );
+  // The provider advances live trips so the car keeps moving across pages.
+  const progress = activeAssignment
+    ? Math.min(0.97, Math.max(0, tripProgress[activeAssignment.id] ?? 0.24))
+    : 0;
   const scheduledAssignment = assignments.find(
     (item) => item.vehicleId === resolvedId && item.status === "assigned",
   );
@@ -86,14 +89,6 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
     awayFromArea[1] ??
     awayFromArea[0] ??
     destinations[1]!;
-
-  useEffect(() => {
-    if (!live) return;
-    const timer = window.setInterval(() => {
-      setProgress((value) => Math.min(0.97, value + 0.006));
-    }, 1400);
-    return () => window.clearInterval(timer);
-  }, [live]);
 
   useEffect(() => {
     if (!live) {
@@ -139,8 +134,18 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
   }
 
   const remaining = 1 - progress;
-  const etaMinutes = roadRoute ? Math.max(1, Math.ceil(roadRoute.minutes * remaining)) : null;
-  const kmLeft = roadRoute ? Math.max(0.1, roadRoute.distanceKm * remaining) : null;
+  const originPoint = pointForPlace(location?.area);
+  const destinationPoint = pointForPlace(destination.name);
+  // Keep an ETA on screen even when the routing service is blocked or offline.
+  const fallback =
+    originPoint && destinationPoint ? estimateTrip(originPoint, destinationPoint, progress) : null;
+  const etaMinutes = roadRoute
+    ? Math.max(1, Math.ceil(roadRoute.minutes * remaining))
+    : (fallback?.etaMinutes ?? null);
+  const kmLeft = roadRoute
+    ? Math.max(0.1, roadRoute.distanceKm * remaining)
+    : (fallback?.kmLeft ?? null);
+  const estimatedOnly = !roadRoute && fallback !== null;
   const arriving = etaMinutes !== null && etaMinutes <= 2;
 
   return (
@@ -187,8 +192,8 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
                     <Tag tone={arriving ? "warn" : "success"}>
                       {arriving ? "Arriving now" : "On the way"}
                     </Tag>
-                  ) : routeError ? (
-                    <Tag tone="neutral">Route unavailable</Tag>
+                  ) : estimatedOnly ? (
+                    <Tag tone="warn">Estimated</Tag>
                   ) : (
                     <Tag tone="warn">Finding route</Tag>
                   )}
@@ -196,7 +201,11 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
                   <small>
                     {vehicle.id}
                     {kmLeft !== null ? ` · ${kmLeft.toFixed(1)} km left` : ""}
-                    {roadRoute ? ` · ${roadRoute.averageKmh} km/h avg` : ""}
+                    {roadRoute
+                      ? ` · ${roadRoute.averageKmh} km/h avg`
+                      : estimatedOnly && fallback
+                        ? ` · ~${fallback.minutes} min drive`
+                        : ""}
                   </small>
                 </span>
               </div>
@@ -216,6 +225,7 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
                 <Notice tone="warn">
                   <TriangleAlert />
                   {routeError}
+                  {estimatedOnly ? " · using a straight-line estimate instead." : ""}
                 </Notice>
               )}
 
@@ -235,7 +245,9 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
                   <small>
                     {roadRoute
                       ? `${roadRoute.distanceKm.toFixed(1)} km · ${roadRoute.minutes} min by road`
-                      : `${destination.distance} km · ${destination.minutes} min sample route`}
+                      : fallback
+                        ? `${fallback.distanceKm.toFixed(1)} km · ~${fallback.minutes} min est.`
+                        : `${destination.distance} km · ${destination.minutes} min sample route`}
                   </small>
                 </span>
               </div>
@@ -395,8 +407,8 @@ export function TrackPage({ vehicleId }: { vehicleId: string }) {
             {live
               ? roadRoute
                 ? "ETA and distance from the live road route · map © OpenStreetMap."
-                : routeError
-                  ? "Live route unavailable · ETA stays blank rather than estimated."
+                : estimatedOnly
+                  ? "Live roads are unavailable · ETA is a straight-line estimate that still counts down."
                   : "Fetching the live road route · ETA appears when it responds."
               : mode === "scheduled"
                 ? "Scheduled trip · ETA appears when you start it."

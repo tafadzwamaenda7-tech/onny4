@@ -73,6 +73,7 @@ export function TileMap({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [override, setOverride] = useState<Frame | null>(null);
+  const [failedTiles, setFailedTiles] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const element = elementRef.current;
@@ -160,6 +161,10 @@ export function TileMap({
     return { x: world.x - left, y: world.y - top };
   };
 
+  // Keep the map usable when tile hosts are blocked or the browser is offline:
+  // the schematic grid, route and pins still render over the same projection.
+  const tilesOffline = tiles.length > 0 && tiles.every((tile) => failedTiles.has(tile.src));
+
   return (
     <div
       ref={elementRef}
@@ -188,6 +193,8 @@ export function TileMap({
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
+      <div className="tile-map-grid" aria-hidden="true" />
+      {tilesOffline && <span className="tile-map-offline">Schematic map · tiles offline</span>}
       {tiles.map((tile) => (
         <img
           key={tile.key}
@@ -201,6 +208,22 @@ export function TileMap({
           loading="eager"
           decoding="async"
           style={{ left: tile.x, top: tile.y }}
+          onError={() =>
+            setFailedTiles((current) => {
+              if (current.has(tile.src)) return current;
+              const next = new Set(current);
+              next.add(tile.src);
+              return next;
+            })
+          }
+          onLoad={() =>
+            setFailedTiles((current) => {
+              if (!current.has(tile.src)) return current;
+              const next = new Set(current);
+              next.delete(tile.src);
+              return next;
+            })
+          }
         />
       ))}
 

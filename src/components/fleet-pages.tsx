@@ -54,6 +54,7 @@ import {
   type VehicleAsset,
 } from "@/lib/fleet-sample";
 import { can } from "@/lib/permissions";
+import { estimateTrip, pointForPlace } from "@/lib/road-route";
 
 function formatDate(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", {
@@ -1484,6 +1485,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
     expenses,
     checks,
     assignments,
+    locations,
+    tripProgress,
     shifts,
     rechargeTracker,
     setTrackerAutoRecharge,
@@ -1546,6 +1549,13 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
     vehicle.tracker.expiresOn > SAMPLE_TODAY ? vehicle.tracker.expiresOn : SAMPLE_TODAY,
     30,
   );
+  const tripEta = (() => {
+    if (!activeAssignment) return null;
+    const from = pointForPlace(locations.find((item) => item.vehicleId === vehicle.id)?.area);
+    const to = pointForPlace(activeAssignment.destination);
+    if (!from || !to) return null;
+    return estimateTrip(from, to, tripProgress[activeAssignment.id] ?? 0.24);
+  })();
 
   return (
     <>
@@ -1917,6 +1927,14 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
                     : "No live trip"}
               </strong>
             </div>
+            {tripEta && (
+              <div className="profile-row">
+                <span>Live ETA</span>
+                <strong>
+                  {tripEta.etaMinutes} min · {tripEta.kmLeft.toFixed(1)} km left
+                </strong>
+              </div>
+            )}
             <div className="profile-row">
               <span>Next service</span>
               <strong>{service.label}</strong>
