@@ -37,6 +37,7 @@ import {
   Tag,
 } from "@/components/ops-ui";
 import {
+  addDays,
   daysUntil,
   documentsFor,
   expiryLabel,
@@ -63,8 +64,8 @@ function formatDate(iso: string) {
 }
 
 function nextYear(iso: string) {
-  const date = new Date(`${iso}T00:00:00`);
-  date.setFullYear(date.getFullYear() + 1);
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCFullYear(date.getUTCFullYear() + 1);
   return date.toISOString().slice(0, 10);
 }
 
@@ -1540,11 +1541,11 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
   );
   const nextHire = vehicleHires.find((hire) => hire.status === "upcoming");
   const todayCheck = vehicle.driverId ? todayCheckFor(vehicle.driverId, checks) : undefined;
-  const renewDate = (() => {
-    const date = new Date(`${SAMPLE_TODAY}T00:00:00`);
-    date.setMonth(date.getMonth() + 1);
-    return date.toISOString().slice(0, 10);
-  })();
+  // Recharging adds 30 days and never pulls an active expiry backwards.
+  const renewDate = addDays(
+    vehicle.tracker.expiresOn > SAMPLE_TODAY ? vehicle.tracker.expiresOn : SAMPLE_TODAY,
+    30,
+  );
 
   return (
     <>

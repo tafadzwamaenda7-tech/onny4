@@ -47,3 +47,13 @@
 - [x] Keep the capability matrix aligned with permissions, including manager cash recording and owner/admin-only sign-off.
 - [x] Re-run type check, unit tests, lint, and the production build after the approval workflow changes.
 
+# End-to-end verification
+
+- [x] Crawl every route for all eight roles and confirm allowed screens render with the expected heading and blocked ones explain the role restriction.
+- [x] Exercise every visible action on each screen, including dialogs, forms, and validation errors.
+- [x] Confirm each write flow persists to storage and logs an audit row: cash, expenses, dispatch, fleet, drivers, compliance, shifts, reports, money, team, support, sales, workshop, chat, and driver apps.
+- [x] Reset the sample workspace and confirm the starting role, approval threshold, and pending cash records.
+- [x] Give batched audit entries unique ids by reserving the id before the state update.
+- [x] Keep tracker recharge and renewal dates timezone-safe and forward-only so a recharge always extends the expiry.
+- [x] Re-run type check, unit tests, lint, and the production build after the verification fixes.
+

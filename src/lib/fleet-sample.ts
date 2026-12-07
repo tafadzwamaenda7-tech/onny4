@@ -17,6 +17,11 @@ export function daysUntil(iso: string) {
   );
 }
 
+/** Add days to an ISO date without letting the browser's timezone shift the result. */
+export function addDays(iso: string, days: number) {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function money(value: number) {
   return `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

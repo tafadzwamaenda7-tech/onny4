@@ -21,6 +21,7 @@ import { Field, Notice, OpsHeading, Panel, Tag } from "@/components/ops-ui";
 import { VerificationApprovalsPanel } from "@/components/ride-ops";
 import { RenewDialog } from "@/components/fleet-pages";
 import {
+  addDays,
   complianceAlerts,
   daysUntil,
   DEMO_AS_OF_LABEL,
@@ -52,11 +53,10 @@ function RechargeDialog({
 }) {
   const { vehicles, rechargeTracker } = useDriverState();
   const vehicle = vehicles.find((item) => item.id === vehicleId);
-  const defaultDate = (() => {
-    const date = new Date(`${SAMPLE_TODAY}T00:00:00`);
-    date.setMonth(date.getMonth() + 1);
-    return date.toISOString().slice(0, 10);
-  })();
+  const defaultDate = addDays(
+    vehicle && vehicle.tracker.expiresOn > SAMPLE_TODAY ? vehicle.tracker.expiresOn : SAMPLE_TODAY,
+    30,
+  );
   const [expiresOn, setExpiresOn] = useState(defaultDate);
   if (!vehicle) return null;
 

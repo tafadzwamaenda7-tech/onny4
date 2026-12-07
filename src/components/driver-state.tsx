@@ -1347,11 +1347,15 @@ export function DriverStateProvider({ children }: { children: ReactNode }) {
 
   function logAudit(action: string, target: string, proof: string) {
     auditCounter += 1;
+    // Reserve the id before queuing the state update. React can run several
+    // queued updaters in one render, and reading the mutable counter inside
+    // the updater would give batched entries the same id.
+    const id = `AUD-${auditCounter}`;
     const actingDriver =
       activeRole === "driver" ? drivers.find((item) => item.id === actingDriverId) : undefined;
     setAudit((items) => [
       {
-        id: `AUD-${auditCounter}`,
+        id,
         at: "Just now",
         actor: actingDriver?.name ?? profile.name,
         role: accountRoleLabel[activeRole],
